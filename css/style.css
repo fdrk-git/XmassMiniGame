@@ -100,123 +100,133 @@ button { padding: 14px 28px; border: 0; border-radius: 999px; background: #ffd76
 @media (prefers-reduced-motion: reduce) { .snow i { display: none; } .lights i, #go { animation: none; } }
 [hidden] { display: none !important; }
 
-/* setup / print mode (?setup): the owner's page, in the game's colours. The game page never scrolls (html and body are
-   overflow: hidden above), so setup mode switches that off on the html element too; body must not become a second scroller. */
-html.setup { height: auto; overflow: auto; background: #07140e; }
-body.setup { height: auto; min-height: 100vh; overflow: visible; padding: 0; color: #3a0410;
-             background: radial-gradient(ellipse at 50% 0, #226a47, #0e2a1e 45%, #07140e 85%); }
-body.setup > :not(#setup) { display: none !important; }   /* no game layers (snow, tile, toast, debug box) on this page */
-html.setup { --pad: clamp(14px, 3vw, 40px); scroll-behavior: smooth; }
+/* setup / print mode (?setup): the owner's page. The game page never scrolls (html and body are overflow: hidden above), so
+   setup mode switches that off on the html element too; body must not become a second scroller. Flat cream tiles on the
+   game's green, a clean system font for the interface and Georgia only for the letters, as in the game. */
+html.setup { height: auto; overflow: auto; background: #07140e; scroll-behavior: smooth;
+             --pad: clamp(14px, 3vw, 40px); --ink: #2a0610; --red: #5a0715; --gold: #e3b23c; --gold-soft: #ffe596; --line: rgba(90, 7, 21, .16);
+             --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 @media (prefers-reduced-motion: reduce) { html.setup { scroll-behavior: auto; } }
+body.setup { height: auto; min-height: 100vh; overflow: visible; padding: 0; color: var(--ink); font-family: var(--ui);
+             background: radial-gradient(ellipse at 50% -10%, #226a47, #0e2a1e 45%, #07140e 85%); }
+body.setup > :not(#setup) { display: none !important; }   /* no game layers (snow, tile, toast, debug box) on this page */
 
 /* the sticky bar: where you are, where you can jump, and whether the site has your latest settings */
 .top { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px var(--pad);
-       background: rgba(7, 20, 14, .88); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(227, 178, 60, .35); }
-.top h1 { font: 700 28px/1 Georgia, serif; color: #ffe596; text-shadow: var(--ex); }
-#ver { font-size: 13px; color: #fff6d0; opacity: .7; }
-.steps { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-.steps a { padding: 6px 13px; border: 1px solid rgba(227, 178, 60, .5); border-radius: 999px; color: #ffe596; text-decoration: none; font: 700 14px Georgia, serif; }
-.steps a:hover { background: rgba(227, 178, 60, .2); }
-.steps a:focus-visible { outline: 3px solid #ffe596; outline-offset: 2px; }
-#status { padding: 6px 14px; border-radius: 999px; background: #3a0410; color: #fff6d0; font: 700 14px Georgia, serif; white-space: nowrap; }
-#status::before, #siteState::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: #e3b23c; vertical-align: .05em; }
+       background: rgba(7, 20, 14, .86); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.top h1 { font: 700 26px/1 Georgia, serif; color: var(--gold-soft); text-shadow: var(--ex); }
+#ver { font-size: 13px; color: #fff6d0; opacity: .6; }
+.steps { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.steps a { padding: 7px 13px; border-radius: 10px; color: #fff6d0; text-decoration: none; font: 600 14px var(--ui); opacity: .85; }
+.steps a:hover { background: rgba(255, 255, 255, .1); opacity: 1; }
+.steps a:focus-visible { outline: 3px solid var(--gold-soft); outline-offset: 2px; }
+#status { padding: 7px 14px; border-radius: 10px; background: rgba(255, 255, 255, .1); color: #fff6d0; font: 600 14px var(--ui); white-space: nowrap; }
+#status::before, #siteState::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: var(--gold); vertical-align: .05em; }
 #status[data-state="ok"]::before, #siteState[data-state="ok"]::before { background: #4fd37f; }
 #status[data-state="bad"]::before, #siteState[data-state="bad"]::before { background: #ff6b6b; }
 
-/* the page uses the whole width: the hunt on the left, getting it onto phones on the right */
-.wrap { max-width: 1840px; margin: 0 auto; padding: 22px var(--pad) 8px; }
-.cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-.col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.panel { scroll-margin-top: 84px; padding: 20px 22px 22px; border: 2px solid #e3b23c; border-radius: 18px;
-         background: linear-gradient(#fff9e0, #f4e0aa); box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 0 0 4px rgba(255, 255, 255, .35); }
-.panel.wide { margin-top: 22px; }
-.panel h2 { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font: 700 24px/1.2 Georgia, serif; color: #5a0715; }
-.panel h2 small { margin-left: auto; padding: 3px 10px; border-radius: 999px; background: rgba(90, 7, 21, .1); font: 700 13px Georgia, serif; }
-.num { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #5a0715; color: #ffe596;
-       font: 700 20px Georgia, serif; box-shadow: 0 0 0 2px #e3b23c, 0 2px 4px rgba(0, 0, 0, .4); }
-.panel p { max-width: 72ch; margin-bottom: 12px; font: 16px/1.55 Georgia, serif; }
-.panel p.lede { color: #6b2a35; }
-.panel code { padding: 1px 6px; border-radius: 6px; background: rgba(90, 7, 21, .1); font: 14px ui-monospace, Menlo, monospace; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
-.row p { margin: 0; }
-details { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(90, 7, 21, .18); }
-summary { cursor: pointer; font: 700 15px Georgia, serif; color: #5a0715; }
-summary:focus-visible { outline: 3px solid #5a0715; outline-offset: 3px; }
-details p { margin: 8px 0 0; }
-
-#setup button { padding: 12px 24px; font: 700 16px Georgia, serif; color: #5a0715; cursor: pointer;
-                background: linear-gradient(#ffe596, #e3b23c); box-shadow: 0 3px 0 #a87a14, 0 6px 12px rgba(0, 0, 0, .25); }
-#setup button:active { transform: translateY(2px); box-shadow: 0 1px 0 #a87a14; }
-#setup button.ghost { padding: 10px 22px; border: 2px solid #5a0715; background: transparent; box-shadow: none; }
-#setup a.btnlink { display: inline-block; padding: 10px 22px; border: 2px solid #5a0715; border-radius: 999px; font: 700 16px Georgia, serif; color: #5a0715; text-decoration: none; }
-#setup button:focus-visible, #hints textarea:focus-visible, #sentence:focus-visible, #language:focus-visible, #serverKey:focus-visible, #cards a:focus-visible, #setup a.btnlink:focus-visible { outline: 3px solid #5a0715; outline-offset: 2px; }
-
-#sentence { width: 100%; padding: 12px 14px; border: 1px solid #e3b23c; border-radius: 10px; background: #fffdf3; color: #3a0410; font: 20px Georgia, serif; }
-#language, #serverKey { padding: 10px 12px; border: 1px solid #e3b23c; border-radius: 10px; background: #fffdf3; color: #3a0410; font: 17px Georgia, serif; }
-#serverKey { flex: 1; min-width: 12em; font: 15px ui-monospace, Menlo, monospace; }
-.row label { font: 700 15px Georgia, serif; color: #5a0715; }
-
-/* the sentence as the cards it makes: the game's gold-framed chips, one group per word */
-#chips { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 4px; }
-#chips .w { display: flex; gap: 4px; }
-#chips b { display: grid; place-items: center; width: 34px; height: 42px; border: 2px solid #e3b23c; border-radius: 8px;
-           background: linear-gradient(#8c1428, #5a0715); color: #ffe596; font: 700 21px Georgia, serif; }
-#count { margin: 8px 0 0; font-weight: 700; }
-
-/* one hint per step, each with the letter it follows */
-#hints { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
-.hint { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 10px; padding: 12px; border: 1px solid rgba(227, 178, 60, .8); border-radius: 12px; background: rgba(255, 255, 255, .45); }
-.hint .badge { grid-row: 1 / span 2; display: grid; place-items: center; align-self: start; width: 40px; height: 40px; border: 2px solid #e3b23c; border-radius: 8px;
-               background: linear-gradient(#8c1428, #5a0715); color: #ffe596; font: 700 20px Georgia, serif; }
-.hint label { align-self: center; font: 700 14px/1.3 Georgia, serif; color: #5a0715; }
-.hint textarea { grid-column: 2; width: 100%; padding: 10px 12px; border: 1px solid #e3b23c; border-radius: 10px; background: #fffdf3; color: #3a0410;
-                 font: 16px/1.4 Georgia, serif; resize: vertical; }
-
-/* what the site has: green when it matches, gold while something is not on it yet, red on a clash */
-#siteState, #olderNote, #serverState { margin-bottom: 12px; font: 700 15px/1.45 Georgia, serif; color: #5a0715; }
-#siteState { padding: 10px 14px; border-radius: 10px; background: rgba(90, 7, 21, .08); }
-#siteState[data-state="ok"] { background: rgba(29, 107, 60, .12); }
-#olderNote { padding: 8px 12px; border-radius: 10px; background: rgba(227, 178, 60, .3); }
-#olderNote:empty, #serverState:empty { display: none; }
-#serverBox { margin: 4px 0 12px; padding: 12px 14px; border: 1px dashed #a87a14; border-radius: 12px; background: rgba(255, 255, 255, .4); }
-#serverBox p { margin-bottom: 8px; }
-#serverBox .row { margin-top: 4px; }
-#copied { font: 15px Georgia, serif; color: #1d6b3c; }
-#copied:empty { display: none; }
-
-#heading { margin: 14px 0; padding: 10px 20px; border-radius: 14px; background: #2a0610; color: #ffe596; text-align: center;
-           font: 700 56px/1.1 ui-monospace, Menlo, monospace; text-shadow: 0 0 18px rgba(255, 215, 106, .5); box-shadow: inset 0 0 14px rgba(0, 0, 0, .6); }
-#out, #linkOut { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: #2a0610; color: #ffe9b0;
-                 font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
-#linkQr { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 12px 0; }
-#linkQr img { width: min(100%, 240px); aspect-ratio: 1; padding: 8px; border-radius: 10px; background: #fff; image-rendering: pixelated; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-#linkQr img:not([src]) { display: none; }
-#qrNote { flex: 1; min-width: 12em; margin: 0; font-size: 14px; }
-
-#cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; max-width: 1840px; margin: 0 auto; padding: 4px var(--pad) 32px; }
-#cards div { padding: 12px; text-align: center; break-inside: avoid; border: 2px solid #e3b23c; border-radius: 14px;
-             background: linear-gradient(#fff9e0, #f4e0aa); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); font: 700 20px Georgia, serif; color: #5a0715; }
-#cards img { display: block; width: 100%; margin-bottom: 6px; border-radius: 8px; image-rendering: pixelated; }
-#cards .btn { display: inline-block; margin: 6px 3px 0; padding: 8px 14px; border-radius: 999px; font: 700 14px system-ui, sans-serif;
-              color: #5a0715; text-decoration: none; cursor: pointer; background: linear-gradient(#ffe596, #e3b23c); box-shadow: 0 2px 0 #a87a14; }
-
-@media (max-width: 1000px) {   /* one column, in the order of the steps */
-  .cols { grid-template-columns: 1fr; }
+/* the board: every tile has its own cell and stretches to fill it, so tiles in a row are the same height and no green is left
+   over. Left: sentence, your site and the link, stacked beside the hints, which run down the whole side. Below: compass, cards. */
+.wrap { max-width: 1840px; margin: 0 auto; padding: 22px var(--pad) 16px; }
+.board { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+         grid-template-areas: "s1 s2" "s3 s2" "s4 s2" "s5 s5" "s6 s6"; }
+#s1 { grid-area: s1; } #s2 { grid-area: s2; } #s3 { grid-area: s3; } #s4 { grid-area: s4; } #s5 { grid-area: s5; } #s6 { grid-area: s6; }
+@media (max-width: 1100px) {   /* one column, in the order of the steps */
+  .board { grid-template-columns: minmax(0, 1fr); grid-template-areas: "s1" "s2" "s3" "s4" "s5" "s6"; }
   .steps { display: none; }
   #status { margin-left: auto; }
 }
+.panel { scroll-margin-top: 80px; display: flex; flex-direction: column; padding: 22px 24px 24px; border: 1px solid rgba(227, 178, 60, .45);
+         border-radius: 22px; background: #fffaf0; box-shadow: inset 0 1px 0 #fff, 0 12px 30px rgba(0, 0, 0, .28); }
+.panel h2 { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font: 700 20px/1.25 var(--ui); letter-spacing: -.01em; color: var(--red); }
+.panel h2 small { margin-left: auto; padding: 3px 10px; border-radius: 999px; background: rgba(90, 7, 21, .08); font: 600 12px var(--ui); }
+.num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--red); color: var(--gold-soft); font: 700 15px var(--ui); }
+.panel p { max-width: 72ch; margin-bottom: 12px; font: 15px/1.55 var(--ui); color: #4a2a30; }
+.panel p.lede { color: #7a5a5f; }
+.panel code { padding: 1px 6px; border-radius: 6px; background: rgba(90, 7, 21, .08); font: 13px ui-monospace, Menlo, monospace; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+.row p { margin: 0; }
+.row label { font: 600 14px var(--ui); color: var(--red); }
+details { margin-top: auto; padding-top: 10px; }
+details + details { margin-top: 0; }
+summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--line); font: 600 14px var(--ui); color: var(--red); }
+summary:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; border-radius: 6px; }
+details p { margin: 4px 0 0; }
+
+/* buttons: flat gold, or an outline */
+#setup button { padding: 11px 20px; border: 0; border-radius: 12px; font: 600 15px var(--ui); color: var(--red); cursor: pointer;
+                background: var(--gold); transition: filter .15s, background .15s; }
+#setup button:hover { filter: brightness(1.07); }
+#setup button:active { transform: translateY(1px); }
+#setup button.ghost { padding: 10px 19px; border: 1.5px solid rgba(90, 7, 21, .35); background: transparent; }
+#setup button.ghost:hover { background: rgba(90, 7, 21, .07); filter: none; }
+#setup a.btnlink { display: inline-block; padding: 10px 19px; border: 1.5px solid rgba(90, 7, 21, .35); border-radius: 12px; font: 600 15px var(--ui); color: var(--red); text-decoration: none; }
+#setup a.btnlink:hover { background: rgba(90, 7, 21, .07); }
+#setup button:focus-visible, #hints textarea:focus-visible, #sentence:focus-visible, #language:focus-visible, #serverKey:focus-visible, #cards a:focus-visible, #setup a.btnlink:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+#sentence, #language, #serverKey, .hint textarea { border: 1.5px solid rgba(90, 7, 21, .18); border-radius: 12px; background: #fff; color: var(--ink); }
+#sentence { width: 100%; padding: 12px 14px; font: 20px var(--ui); }
+#language { padding: 10px 12px; font: 16px var(--ui); }
+#serverKey { flex: 1; min-width: 12em; padding: 10px 12px; font: 14px ui-monospace, Menlo, monospace; }
+
+/* the sentence as the cards it makes: the game's gold-framed chips, one group per word */
+#chips { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 4px; }
+#chips .w { display: flex; gap: 4px; }
+#chips b { display: grid; place-items: center; width: 34px; height: 42px; border: 2px solid var(--gold); border-radius: 9px;
+           background: linear-gradient(#8c1428, var(--red)); color: var(--gold-soft); font: 700 21px Georgia, serif; }
+#count { margin: 8px 0 0; font-weight: 600; }
+
+/* one hint per step, each with the letter it follows; the cards share out the height of the tile */
+#hints { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+.hint { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px 10px; padding: 12px; border-radius: 14px; background: rgba(90, 7, 21, .045); }
+.hint .badge { grid-row: 1 / span 2; display: grid; place-items: center; align-self: start; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 10px;
+               background: linear-gradient(#8c1428, var(--red)); color: var(--gold-soft); font: 700 18px Georgia, serif; }
+.hint label { align-self: center; font: 600 13px/1.3 var(--ui); color: var(--red); }
+.hint textarea { grid-column: 2; width: 100%; min-height: 76px; height: 100%; padding: 10px 12px; font: 15px/1.4 var(--ui); resize: vertical; }
+
+/* what the site has: green when it matches, gold while something is not on it yet, red on a clash */
+#siteState, #olderNote, #serverState { margin-bottom: 12px; font: 600 14px/1.45 var(--ui); color: var(--red); }
+#siteState { padding: 10px 14px; border-radius: 12px; background: rgba(90, 7, 21, .06); }
+#siteState[data-state="ok"] { background: rgba(29, 107, 60, .12); }
+#siteState[data-state="bad"] { background: rgba(200, 40, 40, .12); }
+#olderNote { padding: 8px 12px; border-radius: 12px; background: rgba(227, 178, 60, .28); }
+#linkNote { padding: 8px 12px; border-radius: 12px; background: rgba(227, 178, 60, .28); font-weight: 600; }
+#olderNote:empty, #serverState:empty, #linkNote:empty { display: none; }
+#serverBox { margin: 4px 0 12px; padding: 14px; border: 1px solid rgba(227, 178, 60, .55); border-radius: 14px; background: rgba(227, 178, 60, .13); }
+#serverBox p { margin-bottom: 8px; }
+#serverBox .row { margin-top: 4px; }
+#copied { font: 14px var(--ui); color: #1d6b3c; }
+#copied:empty { display: none; }
+
+/* compass: the instructions, the dial readout, and the controls side by side */
+.compassGrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 1100px) { .compassGrid { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+#heading { margin: 12px 0; padding: 14px 20px; border-radius: 16px; background: #2a0610; color: var(--gold-soft); text-align: center;
+           font: 700 52px/1.1 ui-monospace, Menlo, monospace; text-shadow: 0 0 18px rgba(255, 215, 106, .5); box-shadow: inset 0 0 14px rgba(0, 0, 0, .6); }
+#out, #linkOut { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: #2a0610; color: #ffe9b0;
+                 font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+#linkOut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line is enough to recognise it; Copy link copies all of it */
+
+/* the printable cards: the same size each, filling the width */
+#cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; max-width: 1840px; margin: 0 auto; padding: 0 var(--pad) 40px; }
+#cards div { padding: 14px; text-align: center; break-inside: avoid; border: 1px solid rgba(227, 178, 60, .45); border-radius: 20px;
+             background: #fffaf0; box-shadow: inset 0 1px 0 #fff, 0 10px 24px rgba(0, 0, 0, .28); font: 700 18px var(--ui); color: var(--red); }
+#cards img { display: block; width: 100%; margin-bottom: 8px; border-radius: 10px; image-rendering: pixelated; }
+#cards .btn { display: inline-block; margin: 6px 3px 0; padding: 7px 13px; border: 1.5px solid rgba(90, 7, 21, .3); border-radius: 10px; background: transparent;
+              font: 600 13px var(--ui); color: var(--red); text-decoration: none; cursor: pointer; }
+#cards .btn:hover { background: rgba(90, 7, 21, .07); }
 @media (max-width: 520px) {
   .wrap { padding-top: 16px; }
   .top { gap: 6px 10px; }
-  .top h1 { font-size: 24px; }
+  .top h1 { font-size: 22px; }
   #status { padding: 5px 11px; font-size: 13px; }
   #ver { display: none; }
-  .panel { padding: 16px 14px 18px; border-radius: 14px; }
-  .panel h2 { font-size: 21px; }
-  #heading { font-size: 46px; }
-  .hint { grid-template-columns: 1fr; }
+  .panel { padding: 18px 16px 20px; border-radius: 18px; }
+  .panel h2 { font-size: 18px; }
+  #heading { font-size: 44px; }
+  .hint { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
   .hint .badge { grid-row: auto; width: 34px; height: 34px; }
-  .hint textarea { grid-column: 1; }
+  .hint textarea { grid-column: 1; height: auto; }
 }
 /* printing: only the cards, three to a row, on white; everything above is for the screen */
 @media print {

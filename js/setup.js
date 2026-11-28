@@ -32,8 +32,10 @@ if (setup) {
     huntLink(hunt()).then(link => {
       if (mine !== linkSeq) return;   // a newer edit's link is on its way
       $('linkOut').textContent = $('tryLink').href = link;
-      clearTimeout(qrTimer); qrTimer = setTimeout(drawLinkQr, 300);   // typing doesn't redraw the code on every key
     });
+    // a link made on this computer's own address leads back to this computer, not to the site phones use
+    $('linkNote').textContent = /^(localhost|127\.|\[::1\])/.test(location.hostname)
+      ? 'This page is open on this computer only, so the link leads here, not to your site: open the setup page on your site\'s address to make a link for phones.' : '';
     const onSite = SITE && sameHunt(hunt(), SITE);
     // one word for the bar at the top, green / gold / red like the box in section 3
     $('status').textContent = clash ? 'Changed on the server elsewhere' : onSite ? 'Matches the site' : !SITE ? 'No hunt on the site yet' : 'Not on the site yet';
@@ -152,31 +154,7 @@ if (setup) {
   $('rec').onclick = () => { if (heading != null && step < bearings.length) { bearings[step++] = Math.round(heading); changed(); } };
   $('undo').onclick = () => { if (step) { bearings[--step] = null; changed(); } };
 
-  // The game link as a QR code: black on white with a wide quiet border, the easiest for a phone camera to read off a
-  // screen. The smallest code the link fits in, with medium error correction while it fits, then low.
-  let qrTimer = null, linkSeq = 0;
-  function drawLinkQr() {
-    const link = $('linkOut').textContent, img = $('linkQr').firstElementChild;
-    if (!window.qrcode || !link) return;   // the generator or the link is still on its way; each draws it when ready
-    const make = level => { try { const q = qrcode(0, level); q.addData(link, 'Byte'); q.make(); return q; } catch (e) { return null; } };
-    // medium error correction while the code stays small, else low: fewer squares matter more off a screen
-    let q = make('M');
-    if (!q || q.getModuleCount() > 97) q = make('L') || q;
-    if (!q) {
-      img.removeAttribute('src');
-      $('qrNote').textContent = 'This hunt is too long for one QR code. Shorten the hints, or send the link instead.';
-      return;
-    }
-    const m = q.getModuleCount(), n = m + 8, cell = Math.ceil(800 / n), c = document.createElement('canvas'), x = c.getContext('2d');
-    c.width = c.height = n * cell;
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#000';
-    for (let r = 0; r < m; r++) for (let k = 0; k < m; k++) if (q.isDark(r, k)) x.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell);
-    img.src = c.toDataURL('image/png');
-    $('qrNote').textContent = `Opens ${location.origin}${location.pathname} with this hunt. Scan it from the screen with the phone's camera` +
-      (m > 97 ? ' (it is dense: use Show QR code full screen).' : '.') +
-      (/^(localhost|127\.|\[::1\])/.test(location.hostname) ? ' This page is open on this computer only, so the code leads here, not to your site: open the setup page on your site\'s address to make a code for phones.' : '');
-  }
+  let linkSeq = 0;   // the packed link is made asynchronously: only the newest edit's link is shown
 
   // One card per character. Each PNG is made once (at least 1024 px) and serves the printed card, the download and full screen.
   const cardHtml = [];
@@ -203,7 +181,7 @@ if (setup) {
   };
   const lib = document.createElement('script');
   lib.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
-  lib.onload = () => { drawCards(); drawLinkQr(); };
+  lib.onload = drawCards;
   document.body.append(lib);
 
   fill();
@@ -214,11 +192,6 @@ if (setup) {
     $('full').hidden = false;
   };
   $('printNow').onclick = () => print();
-  $('qrFull').onclick = () => {
-    if (!$('linkQr').firstElementChild.src) return;
-    $('full').firstElementChild.src = $('linkQr').firstElementChild.src;
-    $('full').hidden = false;
-  };
   $('full').onclick = () => $('full').hidden = true;
   addEventListener('keydown', e => { if (e.key === 'Escape') $('full').hidden = true; });
 } else render();
