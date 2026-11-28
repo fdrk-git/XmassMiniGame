@@ -46,10 +46,12 @@ function decodeHunt(code) {
 // ?v= makes a phone holding an older cached copy of the page load the current one.
 const huntLink = hunt => `${location.origin}${location.pathname}?v=${VERSION}#hunt=${encodeHunt(hunt)}`;
 
-// A link made before the directions were recorded (they are recorded on the iPhone, hints are often typed on a computer)
-// must not wipe the directions this browser already has for the same sentence.
-const keepDirections = (linked, saved) => saved && saved.sentence === linked.sentence && linked.bearings.every(b => b == null)
-  ? { ...linked, bearings: saved.bearings } : linked;
+// Directions are recorded on the iPhone while hints are often typed on a computer, so a hunt arriving from elsewhere
+// (a link, an older copy) must not wipe recorded ones: for the same sentence, every step it leaves empty keeps the
+// direction `have` has for it. Returns `incoming` itself when there is nothing to fill.
+const keepDirections = (incoming, have) => have && have.sentence === incoming.sentence &&
+  incoming.bearings.some((b, i) => b == null && have.bearings[i] != null)
+  ? { ...incoming, bearings: incoming.bearings.map((b, i) => b ?? have.bearings[i]) } : incoming;
 
 // The site's hunt-settings.json, checked like anything else from outside; set by loadHunt(), which game.js calls once the
 // language list (TEXTS) exists. An old cached page has no SITE_HUNT at all.
@@ -78,7 +80,7 @@ function pickStart(stored, site, siteTime, fallback) {
   if (!site) return { start: stored.hunt, other: null };
   if (sameHunt(stored.hunt, site)) return { start: site, other: null };
   const mine = siteTime != null && stored.savedAt != null ? stored.savedAt > siteTime : stored.base === JSON.stringify(site);
-  return mine ? { start: stored.hunt, other: null } : { start: site, other: stored.hunt };
+  return mine ? { start: keepDirections(stored.hunt, site), other: null } : { start: site, other: stored.hunt };
 }
 
 function loadHunt() {

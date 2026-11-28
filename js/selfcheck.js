@@ -55,7 +55,8 @@ if (location.search.includes('test')) {
   {
     const here = cleanHunt({ sentence: 'Ab', bearings: [10, 20, 30] }), noDirs = cleanHunt({ sentence: 'Ab', hints: ['new'] });
     console.assert(JSON.stringify(keepDirections(noDirs, here).bearings) === '[10,20,30]' && keepDirections(noDirs, here).hints[2] === 'new', 'link keeps recorded directions');
-    console.assert(keepDirections(cleanHunt({ sentence: 'Ab', bearings: [1] }), here).bearings[2] === 1, 'link with directions wins');
+    const some = keepDirections(cleanHunt({ sentence: 'Ab', bearings: [null, 7, 1] }), here).bearings;
+    console.assert(JSON.stringify(some) === '[10,7,1]', 'directions it has win, empty steps keep the recorded ones', some);
     console.assert(keepDirections(cleanHunt({ sentence: 'Xy' }), here).bearings.every(b => b == null), 'other sentence keeps nothing');
     console.assert(keepDirections(noDirs, null) === noDirs, 'nothing saved: link as it is');
   }

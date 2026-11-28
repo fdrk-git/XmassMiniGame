@@ -11,7 +11,7 @@ if (setup) {
   // is offered with a button. Saved back to this browser on every change, with the time, which also goes into the file.
   const stored = storedHunt(), begin = pickStart(stored, SITE, SITE_TIME, HUNT);
   let older = begin.other, olderTime = older && stored.savedAt;
-  let editedAt = begin.start === stored?.hunt ? stored.savedAt : begin.start === SITE ? SITE_TIME : null;
+  let editedAt = begin.start === SITE ? SITE_TIME : begin.start === HUNT ? null : stored?.savedAt;
   let language, sentence, texts, bearings, step;
   const firstEmpty = () => { const i = bearings.indexOf(null); return i < 0 ? bearings.length : i; };
   const use = h => {   // step: next direction to record, picks up where a walk round the house stopped
@@ -31,18 +31,68 @@ if (setup) {
     const onSite = SITE && sameHunt(hunt(), SITE);
     $('siteState').textContent = !SITE ? 'This site has no hunt-settings.json yet.'
       : onSite ? 'This is the hunt in the site\'s hunt-settings.json.'
+      : serverKey ? 'Changed since the site\'s hunt-settings.json: saved there with your next change, or press Save on the server now.'
       : 'Changed since the site\'s hunt-settings.json: download the settings file and upload it to make these changes the hunt.';
+    $('saveNow').hidden = !serverKey || onSite;
     $('useSite').hidden = !SITE || onSite;
     $('useOlder').hidden = !older;
     $('olderNote').textContent = older ? 'This browser also has different changes' +
       (olderTime ? `, last edited ${new Date(olderTime).toLocaleString()}` : '') + '. Use them instead, or keep editing these.' : '';
   };
-  // every edit: kept in this browser (also when the site is updated), then shown
+  // every edit: kept in this browser (also when the site is updated), shown, and saved on the server if it can
   const changed = () => {
     editedAt = Date.now();
-    if (!saveHunt(hunt(), editedAt) && !testing) note('This browser cannot save (private window?): download the settings file.');
+    // after a clash with another device's save, edits here count as older, so a reload shows the server's version first
+    if (!saveHunt(hunt(), clash ? 0 : editedAt) && !testing) note('This browser cannot save (private window?): download the settings file.');
     show();
+    if (serverKey && !clash) { clearTimeout(saveTimer); saveTimer = setTimeout(queueSave, 1000); }
   };
+
+  // ---- saving on the server: a host that accepts it (Spinneret's "Saved files") keeps hunt-settings.json for the site,
+  // outside the game's versions. The key is kept in this browser only. ----
+  const KEY_STORE = 'hunt.serverKey';
+  let serverKey = (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } })();
+  let saveTimer = null, clash = false, queue = Promise.resolve();
+  const serverNote = msg => $('serverState').textContent = msg;
+  const queueSave = () => { clearTimeout(saveTimer); saveTimer = null; queue = queue.then(saveToServer); return queue; };
+  async function saveToServer() {
+    if (!serverKey || testing || clash) return;
+    const savedAt = editedAt ?? Date.now(), body = JSON.stringify({ ...hunt(), savedAt }, null, 2);
+    try {
+      // Never write over a save made from another device since this page last saw the server's file.
+      const now = await fetch('hunt-settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const theirs = cleanHunt(now);
+      if (theirs && !sameHunt(theirs, SITE)) {
+        clash = true; saveHunt(hunt(), 0);
+        return serverNote('The settings on the server were changed from another device' +
+          (Number.isFinite(now.savedAt) ? ` (${new Date(now.savedAt).toLocaleString()})` : '') +
+          '. Nothing was saved over them. Reload this page to see them; your changes here are kept and offered there.');
+      }
+      const r = await fetch('hunt-settings.json', { method: 'PUT', body, keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-Spinneret-Key': serverKey } });
+      if (r.ok) {
+        SITE = cleanHunt(JSON.parse(body)); SITE_TIME = savedAt;
+        serverNote('Saved on the server at ' + new Date().toLocaleTimeString() + '.');
+        return show();
+      }
+      serverNote(r.status === 403 ? 'The server refused the key. Copy it again from the site\'s page in Spinneret (Saved files).'
+        : r.status === 405 || r.status === 404 || r.status === 501 ? 'This server doesn\'t save files (in Spinneret, Allow saving on the site\'s page). Use Download settings file instead.'
+        : r.status === 413 ? 'The server refused it as too big.'
+        : `The server couldn't save it (error ${r.status}). Your changes are kept in this browser.`);
+    } catch (e) {
+      serverNote('Couldn\'t reach the server. Your changes are kept in this browser and saved with the next change.');
+    }
+  }
+  $('serverKey').value = serverKey;
+  $('serverKey').onchange = e => {   // a new key is tried at once: the save says whether it works
+    serverKey = e.target.value.trim(); e.target.value = serverKey;
+    try { serverKey ? localStorage.setItem(KEY_STORE, serverKey) : localStorage.removeItem(KEY_STORE); } catch (err) { /* kept for this visit */ }
+    serverNote(serverKey ? 'Checking the key…' : ''); show();
+    if (serverKey) queueSave();
+  };
+  $('saveNow').onclick = () => queueSave();
+  // the last keystrokes go out when the page is left (switching apps on the phone counts)
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer) queueSave(); });
   const label = i => { const l = letters(), ch = k => esc(l[k - 1]);
     return i === 0 ? `Start, leads to card 1 (${ch(1)})` : i < l.length
       ? `After card ${i} (${ch(i)}), leads to card ${i + 1}` : `After card ${i} (${ch(i)}), leads to the gift`; };
@@ -65,7 +115,7 @@ if (setup) {
   // carrying the hunt elsewhere: the settings file (the site's hunt, and a backup no browser can clear) and the link
   const note = msg => $('copied').textContent = msg;
   $('useSite').onclick = () => { use(SITE); fill(); changed(); note('Back to the site\'s version'); };
-  $('useOlder').onclick = () => { use(older); older = null; fill(); changed(); note('Using the other changes from this browser'); };
+  $('useOlder').onclick = () => { use(keepDirections(older, SITE)); older = null; fill(); changed(); note('Using the other changes from this browser'); };
   $('copyLink').onclick = () => navigator.clipboard.writeText(huntLink(hunt())).then(
     () => note('Link copied'), () => note('Could not copy: select the link and copy it yourself'));
   $('saveFile').onclick = () => {
@@ -117,6 +167,7 @@ if (setup) {
   document.body.append(lib);
 
   fill();
+  if (serverKey && !SITE) queueSave();   // the first visit with a key creates the server's file; an existing one is only changed by an edit
   $('cards').onclick = e => {
     if (!e.target.classList.contains('full')) return;
     $('full').firstElementChild.src = e.target.closest('div').querySelector('img').src;
