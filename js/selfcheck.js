@@ -59,6 +59,18 @@ if (location.search.includes('test')) {
     console.assert(keepDirections(cleanHunt({ sentence: 'Xy' }), here).bearings.every(b => b == null), 'other sentence keeps nothing');
     console.assert(keepDirections(noDirs, null) === noDirs, 'nothing saved: link as it is');
   }
+  // the setup page starts from the newer of this browser's copy and the site's file, and only offers the other
+  {
+    const site = cleanHunt({ sentence: 'Ab', hints: ['site'] }), mine = cleanHunt({ sentence: 'Ab', hints: ['mine'] }), ex = cleanHunt({ sentence: 'Ex' });
+    const pick = (stored, siteTime) => { const r = pickStart(stored, site, siteTime, ex); return [r.start === site ? 'site' : r.start === mine ? 'mine' : 'ex', r.other === mine]; };
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    console.assert(same(pick({ hunt: mine, savedAt: 200, base: 'x' }, 100), ['mine', false]), 'edited after the file was made: the edits');
+    console.assert(same(pick({ hunt: mine, savedAt: 100, base: JSON.stringify(site) }, 200), ['site', true]), 'file made after the edits: the file, edits offered');
+    console.assert(same(pick({ hunt: mine, savedAt: 100, base: JSON.stringify(site) }, null), ['mine', false]), 'file without a time, edits made on it: the edits');
+    console.assert(same(pick({ hunt: mine, savedAt: null, base: 'other' }, null), ['site', true]), 'file without a time, edits made on another: the file');
+    console.assert(same(pick({ hunt: cleanHunt(site), savedAt: 1, base: null }, 999), ['site', false]), 'same hunt: nothing to offer');
+    console.assert(pickStart(null, null, null, ex).start === ex && pickStart(null, site, 5, ex).start === site && pickStart({ hunt: mine }, null, null, ex).start === mine, 'one or no source');
+  }
   // both languages have every text, and the page uses the hunt's
   console.assert(Object.keys(TEXTS.hu).join() === Object.keys(TEXTS.en).join() && T === TEXTS[HUNT.language], 'game text complete in both languages');
   console.assert(TEXTS.en.lead(1).startsWith('One letter is') && TEXTS.en.lead(9).startsWith('9 letters are'), 'English count reads right');

@@ -7,18 +7,17 @@ if (setup) {
   $('setup').hidden = false;
   $('ver').textContent = 'Version ' + VERSION;
 
-  // Where editing starts (js/hunt.js has the sources). This browser's copy, if it was edited from what the site has now
-  // (or the site has no hunt-settings.json); otherwise the site's file, and an older copy here is only offered, never
-  // used silently, so stale hints can't be uploaded over newer ones. Saved back to this browser on every change.
-  const stored = storedHunt();
-  const current = stored && (!SITE || stored.base === JSON.stringify(SITE));
-  let older = stored && !current && !sameHunt(stored.hunt, SITE) ? stored.hunt : null;
+  // Where editing starts: the newer of this browser's copy and the site's file (pickStart in js/hunt.js); the other one
+  // is offered with a button. Saved back to this browser on every change, with the time, which also goes into the file.
+  const stored = storedHunt(), begin = pickStart(stored, SITE, SITE_TIME, HUNT);
+  let older = begin.other, olderTime = older && stored.savedAt;
+  let editedAt = begin.start === stored?.hunt ? stored.savedAt : begin.start === SITE ? SITE_TIME : null;
   let language, sentence, texts, bearings, step;
   const firstEmpty = () => { const i = bearings.indexOf(null); return i < 0 ? bearings.length : i; };
   const use = h => {   // step: next direction to record, picks up where a walk round the house stopped
     ({ language, sentence } = h); texts = [...h.hints]; bearings = [...h.bearings]; step = firstEmpty();
   };
-  use(current ? stored.hunt : SITE || HUNT);
+  use(begin.start);
   const letters = () => wordsOf(sentence).flat();
   const hunt = () => cleanHunt({ language, sentence, hints: texts, bearings });
 
@@ -35,9 +34,15 @@ if (setup) {
       : 'Changed since the site\'s hunt-settings.json: download the settings file and upload it to make these changes the hunt.';
     $('useSite').hidden = !SITE || onSite;
     $('useOlder').hidden = !older;
+    $('olderNote').textContent = older ? 'This browser also has different changes' +
+      (olderTime ? `, last edited ${new Date(olderTime).toLocaleString()}` : '') + '. Use them instead, or keep editing these.' : '';
   };
   // every edit: kept in this browser (also when the site is updated), then shown
-  const changed = () => { if (!saveHunt(hunt()) && !testing) note('This browser cannot save (private window?): download the settings file.'); show(); };
+  const changed = () => {
+    editedAt = Date.now();
+    if (!saveHunt(hunt(), editedAt) && !testing) note('This browser cannot save (private window?): download the settings file.');
+    show();
+  };
   const label = i => { const l = letters(), ch = k => esc(l[k - 1]);
     return i === 0 ? `Start, leads to card 1 (${ch(1)})` : i < l.length
       ? `After card ${i} (${ch(i)}), leads to card ${i + 1}` : `After card ${i} (${ch(i)}), leads to the gift`; };
@@ -60,12 +65,13 @@ if (setup) {
   // carrying the hunt elsewhere: the settings file (the site's hunt, and a backup no browser can clear) and the link
   const note = msg => $('copied').textContent = msg;
   $('useSite').onclick = () => { use(SITE); fill(); changed(); note('Back to the site\'s version'); };
-  $('useOlder').onclick = () => { use(older); older = null; fill(); changed(); note('Using the older changes from this browser'); };
+  $('useOlder').onclick = () => { use(older); older = null; fill(); changed(); note('Using the other changes from this browser'); };
   $('copyLink').onclick = () => navigator.clipboard.writeText(huntLink(hunt())).then(
     () => note('Link copied'), () => note('Could not copy: select the link and copy it yourself'));
   $('saveFile').onclick = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(hunt(), null, 2)], { type: 'application/json' }));
+    // savedAt: when this hunt was last edited, so a browser can later tell its own edits from an older or newer file
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...hunt(), savedAt: editedAt ?? Date.now() }, null, 2)], { type: 'application/json' }));
     a.download = 'hunt-settings.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };

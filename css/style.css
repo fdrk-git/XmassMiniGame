@@ -136,7 +136,8 @@ body.setup > :not(#setup) { display: none !important; }   /* no game layers (sno
 #language { padding: 10px 12px; border: 1px solid #e3b23c; border-radius: 10px; background: #fffdf3; color: #3a0410; font: 17px Georgia, serif; }
 .row label { font: 700 15px Georgia, serif; color: #5a0715; }
 #copied { font: 15px Georgia, serif; color: #1d6b3c; }
-#siteState { font: 700 15px Georgia, serif; color: #5a0715; }
+#siteState, #olderNote { font: 700 15px Georgia, serif; color: #5a0715; }
+#olderNote:empty { display: none; }
 #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; max-width: 1080px; margin: 0 auto; padding: 4px 16px 32px; }
 #cards div { padding: 12px; text-align: center; break-inside: avoid; border: 2px solid #e3b23c; border-radius: 14px;
              background: linear-gradient(#fff9e0, #f4e0aa); box-shadow: 0 6px 16px rgba(0, 0, 0, .35); font: 700 20px Georgia, serif; color: #5a0715; }

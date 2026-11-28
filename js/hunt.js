@@ -53,24 +53,37 @@ const keepDirections = (linked, saved) => saved && saved.sentence === linked.sen
 
 // The site's hunt-settings.json, checked like anything else from outside; set by loadHunt(), which game.js calls once the
 // language list (TEXTS) exists. An old cached page has no SITE_HUNT at all.
-let SITE = null;
+let SITE = null, SITE_TIME = null;   // SITE_TIME: when the file's hunt was last edited (stamped by Download settings file)
 const sameHunt = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// This browser's copy, with `base`: the site's file it was edited from, so the ?setup page can tell edits made on top of
-// what the site has now from a copy that the site's file has since moved past.
+// This browser's copy, with `savedAt` (when it was last edited) and `base` (the site's file it was edited from), so the
+// ?setup page can tell which of it and the site's file is newer.
 const readStored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+const timeOf = raw => raw && Number.isFinite(raw.savedAt) ? raw.savedAt : null;
 function storedHunt() {
   const raw = readStored(HUNT_KEY), hunt = cleanHunt(raw);
-  return hunt && { hunt, base: typeof raw.base === 'string' ? raw.base : null };
+  return hunt && { hunt, base: typeof raw.base === 'string' ? raw.base : null, savedAt: timeOf(raw) };
 }
-function saveHunt(hunt) {
+function saveHunt(hunt, savedAt = Date.now()) {
   if (testing) return false;
-  try { localStorage.setItem(HUNT_KEY, JSON.stringify({ ...hunt, base: SITE && JSON.stringify(SITE) })); return true; }
+  try { localStorage.setItem(HUNT_KEY, JSON.stringify({ ...hunt, savedAt, base: SITE && JSON.stringify(SITE) })); return true; }
   catch (e) { return false; }   // private window
 }
 
+// Where the ?setup page starts: the newer of this browser's copy and the site's file; the other one is only offered, never
+// used silently, so stale hints can't be uploaded over newer ones. Newer by the times both carry; for a file without
+// one (made by hand, or before v0.2.5), the copy counts as newer when it was edited from the file as it is now.
+function pickStart(stored, site, siteTime, fallback) {
+  if (!stored) return { start: site || fallback, other: null };
+  if (!site) return { start: stored.hunt, other: null };
+  if (sameHunt(stored.hunt, site)) return { start: site, other: null };
+  const mine = siteTime != null && stored.savedAt != null ? stored.savedAt > siteTime : stored.base === JSON.stringify(site);
+  return mine ? { start: stored.hunt, other: null } : { start: site, other: stored.hunt };
+}
+
 function loadHunt() {
-  SITE = cleanHunt(typeof SITE_HUNT === 'object' ? SITE_HUNT : null);
+  const raw = typeof SITE_HUNT === 'object' ? SITE_HUNT : null;
+  SITE = cleanHunt(raw); SITE_TIME = SITE && timeOf(raw);
   const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], fromLink = code && decodeHunt(code), stored = storedHunt();
   if (fromLink) {
     const linked = keepDirections(fromLink, stored?.hunt || SITE);
