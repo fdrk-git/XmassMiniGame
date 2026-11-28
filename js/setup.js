@@ -9,7 +9,9 @@ if (setup) {
 
   // The hunt being edited starts as the one this browser plays (js/hunt.js) and is saved back on every change,
   // so the game on this device uses it straight away and new versions of the site leave it alone.
-  let { language, sentence } = HUNT, texts = [...HUNT.hints], bearings = [...HUNT.bearings], step = 0;   // step: next direction to record
+  let { language, sentence } = HUNT, texts = [...HUNT.hints], bearings = [...HUNT.bearings];
+  const firstEmpty = () => { const i = bearings.indexOf(null); return i < 0 ? bearings.length : i; };
+  let step = firstEmpty();   // next direction to record: picks up where a walk round the house stopped
   const letters = () => wordsOf(sentence).flat();
   const hunt = () => cleanHunt({ language, sentence, hints: texts, bearings });
 
@@ -18,7 +20,7 @@ if (setup) {
     const l = letters(), n = l.length;
     $('count').textContent = n + (n === 1 ? ' card' : ' cards');
     $('order').textContent = `Print this page (the instructions above are left out). The small number is the order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
-    $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\nNext to record: step ${Math.min(step + 1, n + 1)} of ${n + 1}`;
+    $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\n` + (step <= n ? `Next to record: step ${step + 1} of ${n + 1}` : 'All recorded (Undo steps back)');
     $('linkOut').textContent = huntLink(hunt());
     $('saved').textContent = saveHunt(hunt()) ? 'Saved in this browser.' : 'This browser cannot save (private window?): keep the link or a settings file.';
   };
@@ -57,7 +59,7 @@ if (setup) {
     let h = null;
     try { h = f && cleanHunt(JSON.parse(await f.text())); } catch (err) { /* not JSON */ }
     if (!h) return note('That file is not a hunt settings file.');
-    ({ language, sentence } = h); texts = h.hints; bearings = h.bearings; step = 0;
+    ({ language, sentence } = h); texts = h.hints; bearings = h.bearings; step = firstEmpty();
     fill(); note('Settings loaded from ' + f.name);
   };
 

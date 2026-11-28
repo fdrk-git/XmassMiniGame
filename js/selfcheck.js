@@ -51,6 +51,14 @@ if (location.search.includes('test')) {
     console.assert(odd.language === 'hu' && odd.sentence === 'Hi you' && steps(odd, 5), 'odd hunt made whole', odd);
     console.assert(odd.hints[0] === '' && odd.hints[5] === 'ok' && odd.bearings[0] === null && odd.bearings[5] === 350, 'odd values become safe ones', odd);
   }
+  // a link without directions keeps the ones this browser recorded for the same sentence, and only then
+  {
+    const here = cleanHunt({ sentence: 'Ab', bearings: [10, 20, 30] }), noDirs = cleanHunt({ sentence: 'Ab', hints: ['new'] });
+    console.assert(JSON.stringify(keepDirections(noDirs, here).bearings) === '[10,20,30]' && keepDirections(noDirs, here).hints[2] === 'new', 'link keeps recorded directions');
+    console.assert(keepDirections(cleanHunt({ sentence: 'Ab', bearings: [1] }), here).bearings[2] === 1, 'link with directions wins');
+    console.assert(keepDirections(cleanHunt({ sentence: 'Xy' }), here).bearings.every(b => b == null), 'other sentence keeps nothing');
+    console.assert(keepDirections(noDirs, null) === noDirs, 'nothing saved: link as it is');
+  }
   // both languages have every text, and the page uses the hunt's
   console.assert(Object.keys(TEXTS.hu).join() === Object.keys(TEXTS.en).join() && T === TEXTS[HUNT.language], 'game text complete in both languages');
   console.assert(TEXTS.en.lead(1).startsWith('One letter is') && TEXTS.en.lead(9).startsWith('9 letters are'), 'English count reads right');
@@ -83,7 +91,7 @@ if (location.search.includes('test')) {
   }
   {   // progress belongs to one hunt; whatever this browser had saved is put back afterwards
     const real = localStorage.getItem(KEEP), keep = found => JSON.stringify({ sentence: HUNT.sentence, found });
-    localStorage.setItem(KEEP, keep(4)); console.assert(savedCount() === 4, 'saved progress read back');
+    localStorage.setItem(KEEP, keep(1)); console.assert(savedCount() === 1, 'saved progress read back');   // every hunt has a first card
     localStorage.setItem(KEEP, keep(99)); console.assert(savedCount() === LETTERS.length, 'saved progress capped');
     localStorage.setItem(KEEP, JSON.stringify({ sentence: HUNT.sentence + ' X', found: 4 })); console.assert(savedCount() === 0, 'progress of another hunt ignored');
     localStorage.setItem(KEEP, '4'); console.assert(savedCount() === 0, 'progress from before v0.2.2 ignored');

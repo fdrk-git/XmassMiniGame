@@ -45,6 +45,11 @@ function decodeHunt(code) {
 // ?v= makes a phone holding an older cached copy of the page load the current one.
 const huntLink = hunt => `${location.origin}${location.pathname}?v=${VERSION}#hunt=${encodeHunt(hunt)}`;
 
+// A link made before the directions were recorded (they are recorded on the iPhone, hints are often typed on a computer)
+// must not wipe the directions this browser already has for the same sentence.
+const keepDirections = (linked, saved) => saved && saved.sentence === linked.sentence && linked.bearings.every(b => b == null)
+  ? { ...linked, bearings: saved.bearings } : linked;
+
 function saveHunt(hunt) {
   if (testing) return false;
   try { localStorage.setItem(HUNT_KEY, JSON.stringify(hunt)); return true; } catch (e) { return false; }   // private window
@@ -52,8 +57,9 @@ function saveHunt(hunt) {
 
 function loadHunt() {
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], linked = code && decodeHunt(code);
-  if (linked) {
+  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], fromLink = code && decodeHunt(code);
+  if (fromLink) {
+    const linked = keepDirections(fromLink, cleanHunt(read(HUNT_KEY)));
     // kept, so the address no longer has to carry it; when it can't be kept, the link stays and a reload still has it
     if (saveHunt(linked)) history.replaceState(null, '', location.pathname + location.search);
     return linked;
