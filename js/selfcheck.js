@@ -38,10 +38,15 @@ if (location.search.includes('test')) {
     const typed = ['plain', 'quote " and \\ backslash', 'two\nlines', '🎁 emoji', 'Árvíztűrő tükörfúrógép', "it's", '<\/script>', '', '  spaces  ', '\u2028 line sep'];
     const want = { language: 'en', sentence: 'Árvíz "tűrő"!', hints: [...typed, 'a', 'b', 'gift'], bearings: [null, 12, 359, ...Array(10).fill(null)] };
     console.assert(JSON.stringify(cleanHunt(want)) === JSON.stringify(want), 'a clean hunt passes unchanged');
-    const code = encodeHunt(want), link = huntLink(want);
-    console.assert(/^[A-Za-z0-9_-]+$/.test(code) && link.endsWith('?v=' + VERSION + '#hunt=' + code), 'link is URL-safe and names the version');
-    console.assert(JSON.stringify(decodeHunt(code)) === JSON.stringify(want), 'link round trip', decodeHunt(code));
-    console.assert(decodeHunt(code.slice(0, -9)) === null && decodeHunt('%%%') === null, 'a link cut short or garbled is refused');
+    const code = encodeHunt(want);   // plain links (before v0.2.8) still open
+    console.assert(/^[A-Za-z0-9_-]+$/.test(code) && JSON.stringify(decodeHunt(code)) === JSON.stringify(want), 'plain link round trip', decodeHunt(code));
+    console.assert(decodeHunt(code.slice(0, -9)) === null && decodeHunt('%%%') === null, 'a plain link cut short or garbled is refused');
+    (async () => {   // packed links: shorter, same hunt back; finishes long before the last line below
+      const link = await huntLink(want), packed = link.split('#hunt=')[1];
+      console.assert(link.includes('?v=' + VERSION + '#hunt=1.') && /^1\.[A-Za-z0-9_-]+$/.test(packed) && packed.length < code.length * .8, 'packed link is URL-safe, names the version, and is shorter', packed.length, code.length);
+      console.assert(JSON.stringify(cleanHunt(await unpackRaw(packed))) === JSON.stringify(want), 'packed link round trip');
+      console.assert(await unpackRaw(packed.slice(0, -12)) === null && await unpackRaw('1.%%%') === null && await unpackRaw(code) !== null, 'a packed link cut short or garbled is refused, a plain one still read');
+    })();
   }
   // anything from outside is checked: a sentence of 1 to 30 cards, a known language, text hints, numeric directions
   {

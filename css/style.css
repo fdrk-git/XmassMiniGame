@@ -163,3 +163,7 @@ body.setup > :not(#setup) { display: none !important; }   /* no game layers (sno
 #full { position: fixed; inset: 0; z-index: 9; background: #fff; display: grid; place-items: center; }
 #full img { width: min(100vw, 100vh); image-rendering: pixelated; }
 #full { cursor: zoom-out; }
+#linkQr { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 12px 0; }
+#linkQr img { width: min(100%, 300px); aspect-ratio: 1; padding: 8px; border-radius: 10px; background: #fff; image-rendering: pixelated; }
+#linkQr img:not([src]) { display: none; }
+#qrNote { flex: 1; min-width: 12em; }

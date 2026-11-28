@@ -35,16 +35,34 @@ function cleanHunt(raw) {
 }
 
 // A hunt as the text after #hunt= in a link: JSON, UTF-8, then base64 with URL-safe letters and no padding.
-const encodeHunt = hunt => btoa(Array.from(new TextEncoder().encode(JSON.stringify(hunt)), b => String.fromCharCode(b)).join(''))
-  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function decodeHunt(code) {
-  try {
-    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
-    return cleanHunt(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))));
-  } catch (e) { return null; }   // cut short when copied, or not ours
+// Links from v0.2.8 on are packed (deflate, about 40% shorter, so the QR code has about half the squares): "1." and then
+// the packed bytes. Plain links from older versions still open.
+const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64 = code => Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const squeeze = (bytes, how) => new Response(new Blob([bytes]).stream().pipeThrough(how)).arrayBuffer().then(b => new Uint8Array(b));
+const encodeHunt = hunt => toB64(new TextEncoder().encode(JSON.stringify(hunt)));
+const plainRaw = code => { try { return JSON.parse(new TextDecoder().decode(fromB64(code))); } catch (e) { return null; } };
+const decodeHunt = code => cleanHunt(plainRaw(code));
+async function packHunt(hunt) {
+  if (!window.CompressionStream) return encodeHunt(hunt);   // a browser without it makes a longer, plain link
+  return '1.' + toB64(await squeeze(new TextEncoder().encode(JSON.stringify(hunt)), new CompressionStream('deflate-raw')));
+}
+// What a link's code holds, not yet checked (cleanHunt needs the game's language list, which loads later); null if unreadable.
+async function unpackRaw(code) {
+  if (!code.startsWith('1.')) return plainRaw(code);
+  try { return JSON.parse(new TextDecoder().decode(await squeeze(fromB64(code.slice(2)), new DecompressionStream('deflate-raw')))); }
+  catch (e) { return null; }   // cut short when copied, or not ours
 }
 // ?v= makes a phone holding an older cached copy of the page load the current one.
-const huntLink = hunt => `${location.origin}${location.pathname}?v=${VERSION}#hunt=${encodeHunt(hunt)}`;
+const huntLink = async hunt => `${location.origin}${location.pathname}?v=${VERSION}#hunt=${await packHunt(hunt)}`;
+
+// The hunt in the page's address, read by index.html before game.js runs (unpacking can't be done on the spot).
+// undefined = not read, which only happens under an older cached index.html: then a plain link is read directly.
+let LINK_RAW;
+async function readLink() {
+  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1];
+  LINK_RAW = code ? await unpackRaw(code) : null;
+}
 
 // Directions are recorded on the iPhone while hints are often typed on a computer, so a hunt arriving from elsewhere
 // (a link, an older copy) must not wipe recorded ones: for the same sentence, every step it leaves empty keeps the
@@ -86,7 +104,8 @@ function pickStart(stored, site, siteTime, fallback) {
 function loadHunt() {
   const raw = typeof SITE_HUNT === 'object' ? SITE_HUNT : null;
   SITE = cleanHunt(raw); SITE_TIME = SITE && timeOf(raw);
-  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], fromLink = code && decodeHunt(code), stored = storedHunt();
+  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], stored = storedHunt();
+  const fromLink = cleanHunt(LINK_RAW !== undefined ? LINK_RAW : code && plainRaw(code));
   if (fromLink) {
     const linked = keepDirections(fromLink, stored?.hunt || SITE);
     // kept, so the address no longer has to carry it; when it can't be kept, the link stays and a reload still has it

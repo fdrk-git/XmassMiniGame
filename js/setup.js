@@ -27,7 +27,12 @@ if (setup) {
     $('count').textContent = n + (n === 1 ? ' card' : ' cards');
     $('order').textContent = `Print this page (the instructions above are left out). The small number is the order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
     $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\n` + (step <= n ? `Next to record: step ${step + 1} of ${n + 1}` : 'All recorded (Undo steps back)');
-    $('linkOut').textContent = $('tryLink').href = huntLink(hunt());
+    const mine = ++linkSeq;
+    huntLink(hunt()).then(link => {
+      if (mine !== linkSeq) return;   // a newer edit's link is on its way
+      $('linkOut').textContent = $('tryLink').href = link;
+      clearTimeout(qrTimer); qrTimer = setTimeout(drawLinkQr, 300);   // typing doesn't redraw the code on every key
+    });
     const onSite = SITE && sameHunt(hunt(), SITE);
     $('siteState').textContent = !SITE ? 'This site has no hunt-settings.json yet.'
       : onSite ? 'This is the hunt in the site\'s hunt-settings.json.'
@@ -120,7 +125,7 @@ if (setup) {
   const note = msg => $('copied').textContent = msg;
   $('useSite').onclick = () => { use(SITE); fill(); changed(); note('Back to the site\'s version'); };
   $('useOlder').onclick = () => { use(keepDirections(older, SITE)); older = null; fill(); changed(); note('Using the other changes from this browser'); };
-  $('copyLink').onclick = () => navigator.clipboard.writeText(huntLink(hunt())).then(
+  $('copyLink').onclick = () => navigator.clipboard.writeText($('linkOut').textContent).then(
     () => note('Link copied'), () => note('Could not copy: select the link and copy it yourself'));
   $('saveFile').onclick = () => {
     const a = document.createElement('a');
@@ -141,6 +146,32 @@ if (setup) {
   $('compassOn').onclick = askCompass;
   $('rec').onclick = () => { if (heading != null && step < bearings.length) { bearings[step++] = Math.round(heading); changed(); } };
   $('undo').onclick = () => { if (step) { bearings[--step] = null; changed(); } };
+
+  // The game link as a QR code: black on white with a wide quiet border, the easiest for a phone camera to read off a
+  // screen. The smallest code the link fits in, with medium error correction while it fits, then low.
+  let qrTimer = null, linkSeq = 0;
+  function drawLinkQr() {
+    const link = $('linkOut').textContent, img = $('linkQr').firstElementChild;
+    if (!window.qrcode || !link) return;   // the generator or the link is still on its way; each draws it when ready
+    const make = level => { try { const q = qrcode(0, level); q.addData(link, 'Byte'); q.make(); return q; } catch (e) { return null; } };
+    // medium error correction while the code stays small, else low: fewer squares matter more off a screen
+    let q = make('M');
+    if (!q || q.getModuleCount() > 97) q = make('L') || q;
+    if (!q) {
+      img.removeAttribute('src');
+      $('qrNote').textContent = 'This hunt is too long for one QR code. Shorten the hints, or send the link instead.';
+      return;
+    }
+    const m = q.getModuleCount(), n = m + 8, cell = Math.ceil(800 / n), c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = n * cell;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#000';
+    for (let r = 0; r < m; r++) for (let k = 0; k < m; k++) if (q.isDark(r, k)) x.fillRect((k + 4) * cell, (r + 4) * cell, cell, cell);
+    img.src = c.toDataURL('image/png');
+    $('qrNote').textContent = `Opens ${location.origin}${location.pathname} with this hunt. Scan it from the screen with the phone's camera` +
+      (m > 97 ? ' (it is dense: use Show QR code full screen).' : '.') +
+      (/^(localhost|127\.|\[::1\])/.test(location.hostname) ? ' This page is open on this computer only, so the code leads here, not to your site: open the setup page on your site\'s address to make a code for phones.' : '');
+  }
 
   // One card per character. Each PNG is made once (at least 1024 px) and serves the printed card, the download and full screen.
   const cardHtml = [];
@@ -167,7 +198,7 @@ if (setup) {
   };
   const lib = document.createElement('script');
   lib.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
-  lib.onload = drawCards;
+  lib.onload = () => { drawCards(); drawLinkQr(); };
   document.body.append(lib);
 
   fill();
@@ -175,6 +206,11 @@ if (setup) {
   $('cards').onclick = e => {
     if (!e.target.classList.contains('full')) return;
     $('full').firstElementChild.src = e.target.closest('div').querySelector('img').src;
+    $('full').hidden = false;
+  };
+  $('qrFull').onclick = () => {
+    if (!$('linkQr').firstElementChild.src) return;
+    $('full').firstElementChild.src = $('linkQr').firstElementChild.src;
     $('full').hidden = false;
   };
   $('full').onclick = () => $('full').hidden = true;
