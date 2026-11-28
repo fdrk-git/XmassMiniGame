@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karácsonyi kincskeresés ✨</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=0.2.8">
+<link rel="stylesheet" href="css/style.css?v=0.2.9">
 </head>
 <body>
 
@@ -32,69 +32,91 @@
 </div>
 
 <div id="setup" hidden>
+  <header class="top noprint">
+    <h1>Hunt setup</h1><span id="ver"></span>
+    <nav class="steps" aria-label="Sections">
+      <a href="#s1">1 Sentence</a><a href="#s2">2 Hints</a><a href="#s3">3 Your site</a><a href="#s4">4 Link</a><a href="#s5">5 Compass</a><a href="#s6">6 Cards</a>
+    </nav>
+    <span id="status" role="status"></span>
+  </header>
   <div class="noprint wrap">
-    <header class="top"><h1>Hunt setup</h1><span id="ver"></span></header>
-    <section class="panel">
-      <h2><span class="num">1</span>Language and sentence</h2>
-      <div class="row"><label for="language">Game language</label>
-        <select id="language"><option value="hu">Magyar</option><option value="en">English</option></select></div>
-      <p>The words the player spells out. Spaces split words; every other character (letters, numbers, !) is one hidden card.
-         Up to 30 cards.</p>
-      <input id="sentence" type="text" autocomplete="off" spellcheck="false" aria-describedby="count">
-      <p id="count"></p>
-    </section>
-    <section class="panel">
-      <h2><span class="num">2</span>Edit the hints</h2>
-      <p>One hint for every step; the game shows it on a gift tag. Line breaks are kept.</p>
-      <div id="hints"></div>
-    </section>
-    <section class="panel">
-      <h2><span class="num">3</span>Record compass directions (optional)</h2>
-      <p>Open this page on the iPhone. Stand at the starting point, hold the phone <b>flat</b> with its top pointing
-         towards card 1, tap Record. Then stand at card 1 pointing at card 2, and so on. The last one is from the last card to the gift.
-         Recording again overwrites a step; steps you skip keep what they had.</p>
-      <div class="row"><button id="compassOn">Enable compass</button></div>
-      <div id="heading">–</div>
-      <div class="row"><button id="rec">Record</button><button id="undo" class="ghost">Undo</button></div>
-      <div id="out"></div>
-    </section>
-    <section class="panel">
-      <h2><span class="num">4</span>Put it on your site</h2>
-      <p>The hunt every phone plays is the site's <code>hunt-settings.json</code>. Your changes are kept in this browser as you type.</p>
-      <div id="serverBox" hidden>
-        <p><b>This server can save files.</b> Paste its key here once, in each browser you set up from. From then on every
-           change is saved on the server by itself, and it stays there when new versions of the game arrive.</p>
-        <div class="row"><label for="serverKey">Server key</label>
-          <input id="serverKey" type="text" autocomplete="off" spellcheck="false" placeholder="paste the key">
-          <button id="saveNow" class="ghost" hidden>Save on the server now</button></div>
-        <p id="serverState"></p>
+    <div class="cols">
+      <div class="col">
+        <section class="panel" id="s1">
+          <h2><span class="num">1</span>Language and sentence</h2>
+          <div class="row"><label for="language">Game language</label>
+            <select id="language"><option value="hu">Magyar</option><option value="en">English</option></select></div>
+          <p class="lede">The words the player spells out. Spaces split words; every other character (letters, numbers, !) is one hidden card. Up to 30 cards.</p>
+          <input id="sentence" type="text" autocomplete="off" spellcheck="false" aria-describedby="count">
+          <div id="chips" aria-label="The cards, in order"></div>
+          <p id="count"></p>
+        </section>
+        <section class="panel" id="s2">
+          <h2><span class="num">2</span>Hints</h2>
+          <p class="lede">One hint for every step; the game shows it on a gift tag. Line breaks are kept.</p>
+          <div id="hints"></div>
+        </section>
       </div>
-      <p>To put it on the site, press <b>Download settings file</b>, save it next to <code>index.html</code> in the folder you
-         upload the site from, named exactly <code>hunt-settings.json</code> (a second download may come out as
-         <code>hunt-settings (1).json</code>: rename it), and upload that folder. Git ignores the file, so it stays in the folder
-         for every later upload and never goes to GitHub. Keep a downloaded copy as your backup.</p>
-      <p id="siteState"></p>
-      <p id="olderNote"></p>
-      <div class="row"><button id="saveFile">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
-        <button id="useSite" class="ghost" hidden>Go back to the site's version</button>
-        <button id="useOlder" class="ghost" hidden>Use the other changes</button>
-        <input id="file" type="file" accept=".json,application/json" hidden></div>
-      <p><span id="copied"></span></p>
-    </section>
-    <section class="panel">
-      <h2><span class="num">5</span>Or scan it, or send a link</h2>
-      <p>This QR code and the link carry this whole hunt. Scan the code with the phone's camera and the game opens in Safari
-         with these settings, before anything is uploaded: the way to put the hunt on a phone, try your changes, or move them to
-         the iPhone for recording directions. On a site without <code>hunt-settings.json</code> the phone keeps the hunt, also
-         when the game is updated. Anyone who scans the code or has the link can read the hints.</p>
-      <div id="linkQr"><img alt="QR code of the game link"><p id="qrNote"></p></div>
-      <pre id="linkOut"></pre>
-      <div class="row"><button id="qrFull">Show QR code full screen</button><button id="copyLink" class="ghost">Copy link</button>
-        <a id="tryLink" class="ghost btnlink" target="_blank" rel="noopener">Try it here</a></div>
-    </section>
-    <section class="panel">
+      <div class="col">
+        <section class="panel" id="s3">
+          <h2><span class="num">3</span>Put it on your site</h2>
+          <p class="lede">The hunt every phone plays is the site's <code>hunt-settings.json</code>. Your changes are kept in this browser as you type.</p>
+          <p id="siteState"></p>
+          <p id="olderNote"></p>
+          <div id="serverBox" hidden>
+            <p><b>This server can save files.</b> Paste its key once, in each browser you set up from. From then on every change is
+               saved on the server by itself.</p>
+            <div class="row"><label for="serverKey">Server key</label>
+              <input id="serverKey" type="text" autocomplete="off" spellcheck="false" placeholder="paste the key">
+              <button id="saveNow" class="ghost" hidden>Save on the server now</button></div>
+            <p id="serverState"></p>
+          </div>
+          <div class="row"><button id="saveFile">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
+            <button id="useSite" class="ghost" hidden>Go back to the site's version</button>
+            <button id="useOlder" class="ghost" hidden>Use the other changes</button>
+            <input id="file" type="file" accept=".json,application/json" hidden></div>
+          <p><span id="copied"></span></p>
+          <details>
+            <summary>Uploading the file yourself</summary>
+            <p>Press <b>Download settings file</b>, save it next to <code>index.html</code> in the folder you upload the site from,
+               named exactly <code>hunt-settings.json</code> (a second download may come out as <code>hunt-settings (1).json</code>:
+               rename it), and upload that folder. Git ignores the file, so it stays in the folder for every later upload and never
+               goes to GitHub. Keep a downloaded copy as your backup.</p>
+          </details>
+        </section>
+        <section class="panel" id="s4">
+          <h2><span class="num">4</span>Scan it, or send a link</h2>
+          <p class="lede">Scan the code with the phone's camera and the game opens in Safari with this hunt, before anything is uploaded.</p>
+          <div id="linkQr"><img alt="QR code of the game link"><p id="qrNote"></p></div>
+          <div class="row"><button id="qrFull">Show QR code full screen</button><button id="copyLink" class="ghost">Copy link</button>
+            <a id="tryLink" class="ghost btnlink" target="_blank" rel="noopener">Try it here</a></div>
+          <details>
+            <summary>The link, and what it does</summary>
+            <p>The QR code and the link carry this whole hunt: the way to put it on a phone, try your changes, or move them to the
+               iPhone for recording directions. On a site without <code>hunt-settings.json</code> the phone keeps the hunt, also when
+               the game is updated. Anyone who scans the code or has the link can read the hints.</p>
+            <pre id="linkOut"></pre>
+          </details>
+        </section>
+        <section class="panel" id="s5">
+          <h2><span class="num">5</span>Compass directions <small>optional</small></h2>
+          <p class="lede">On the iPhone, with the cards hidden: stand at the start, hold the phone <b>flat</b> with its top pointing at card 1, and tap Record.</p>
+          <div class="row"><button id="compassOn">Enable compass</button></div>
+          <div id="heading">–</div>
+          <div class="row"><button id="rec">Record</button><button id="undo" class="ghost">Undo</button></div>
+          <div id="out"></div>
+          <details>
+            <summary>How recording works</summary>
+            <p>Open this page on the iPhone (through the link above). Stand at the starting point, point at card 1 and tap Record.
+               Then stand at card 1 pointing at card 2, and so on. The last one is from the last card to the gift. Recording again
+               overwrites a step; steps you skip keep what they had.</p>
+          </details>
+        </section>
+      </div>
+    </div>
+    <section class="panel wide" id="s6">
       <h2><span class="num">6</span>Print the cards</h2>
-      <p id="order">Print this page (the instructions above are left out). The small number is the order.</p>
+      <div class="row"><p id="order">The small number on each card is its order.</p><button id="printNow">Print the cards</button></div>
     </section>
   </div>
   <div id="cards"></div>
@@ -103,7 +125,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
-const VERSION = '0.2.8';   // bump with every release (see README): the game compares it with the server's copy; the stylesheet's ?v= must match
+const VERSION = '0.2.9';   // bump with every release (see README): the game compares it with the server's copy; the stylesheet's ?v= must match
 // Before the game starts, two things are read: the hunt this site hosts, if any (hunt-settings.json next to this page,
 // made with "Download settings file" on ?setup), and a hunt in the address (a game link or its QR code, unpacked by
 // js/hunt.js). Then the game's scripts run in order. Anything that is not JSON counts as no file (a host may answer a

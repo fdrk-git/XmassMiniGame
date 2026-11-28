@@ -25,7 +25,8 @@ if (setup) {
   const show = () => {
     const l = letters(), n = l.length;
     $('count').textContent = n + (n === 1 ? ' card' : ' cards');
-    $('order').textContent = `Print this page (the instructions above are left out). The small number is the order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
+    $('order').textContent = `One card per character, printed three to a row. The small number on each card is its order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
+    $('chips').innerHTML = wordsOf(sentence).map(w => '<span class="w">' + w.map(c => `<b>${esc(c)}</b>`).join('') + '</span>').join('');
     $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\n` + (step <= n ? `Next to record: step ${step + 1} of ${n + 1}` : 'All recorded (Undo steps back)');
     const mine = ++linkSeq;
     huntLink(hunt()).then(link => {
@@ -34,6 +35,9 @@ if (setup) {
       clearTimeout(qrTimer); qrTimer = setTimeout(drawLinkQr, 300);   // typing doesn't redraw the code on every key
     });
     const onSite = SITE && sameHunt(hunt(), SITE);
+    // one word for the bar at the top, green / gold / red like the box in section 3
+    $('status').textContent = clash ? 'Changed on the server elsewhere' : onSite ? 'Matches the site' : !SITE ? 'No hunt on the site yet' : 'Not on the site yet';
+    $('status').dataset.state = $('siteState').dataset.state = clash ? 'bad' : onSite ? 'ok' : 'todo';
     $('siteState').textContent = !SITE ? 'This site has no hunt-settings.json yet.'
       : onSite ? 'This is the hunt in the site\'s hunt-settings.json.'
       : serverKey ? 'Changed since the site\'s hunt-settings.json: saved there with your next change, or press Save on the server now.'
@@ -68,7 +72,7 @@ if (setup) {
       const now = await fetch('hunt-settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
       const theirs = cleanHunt(now);
       if (theirs && !sameHunt(theirs, SITE)) {
-        clash = true; saveHunt(hunt(), 0);
+        clash = true; saveHunt(hunt(), 0); show();   // show(): the status chip turns red
         return serverNote('The settings on the server were changed from another device' +
           (Number.isFinite(now.savedAt) ? ` (${new Date(now.savedAt).toLocaleString()})` : '') +
           '. Nothing was saved over them. Reload this page to see them; your changes here are kept and offered there.');
@@ -106,7 +110,8 @@ if (setup) {
     return i === 0 ? `Start, leads to card 1 (${ch(1)})` : i < l.length
       ? `After card ${i} (${ch(i)}), leads to card ${i + 1}` : `After card ${i} (${ch(i)}), leads to the gift`; };
   const drawHints = () => {
-    $('hints').innerHTML = texts.map((_, i) => `<div class="hint"><label for="h${i}">${label(i)}</label><textarea id="h${i}" rows="2"></textarea></div>`).join('');
+    $('hints').innerHTML = texts.map((_, i) => `<div class="hint"><b class="badge">${i === 0 ? '▶' : esc(letters()[i - 1])}</b>` +
+      `<label for="h${i}">${label(i)}</label><textarea id="h${i}" rows="3"></textarea></div>`).join('');
     texts.forEach((t, i) => $('h' + i).value = t);   // set as a value, not as markup, so any text is safe
   };
   const fill = () => { $('language').value = language; $('sentence').value = sentence; drawHints(); drawCards(); show(); };
@@ -208,6 +213,7 @@ if (setup) {
     $('full').firstElementChild.src = e.target.closest('div').querySelector('img').src;
     $('full').hidden = false;
   };
+  $('printNow').onclick = () => print();
   $('qrFull').onclick = () => {
     if (!$('linkQr').firstElementChild.src) return;
     $('full').firstElementChild.src = $('linkQr').firstElementChild.src;
