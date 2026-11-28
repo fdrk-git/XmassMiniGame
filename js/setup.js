@@ -83,6 +83,10 @@ if (setup) {
       serverNote('Couldn\'t reach the server. Your changes are kept in this browser and saved with the next change.');
     }
   }
+  // The server part only shows where the server can save: one that can answers a save without a key with 403 (refused),
+  // one that can't with 405 or 501 (not possible there). A key already kept here shows it too, with what the save says.
+  fetch('hunt-settings.json', { method: 'PUT', headers: { 'X-Spinneret-Key': '' }, body: '' })
+    .then(r => { $('serverBox').hidden = r.status !== 403 && !serverKey; }).catch(() => { $('serverBox').hidden = !serverKey; });
   $('serverKey').value = serverKey;
   $('serverKey').onchange = e => {   // a new key is tried at once: the save says whether it works
     serverKey = e.target.value.trim(); e.target.value = serverKey;

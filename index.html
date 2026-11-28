@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karácsonyi kincskeresés ✨</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=0.2.6">
+<link rel="stylesheet" href="css/style.css?v=0.2.7">
 </head>
 <body>
 
@@ -61,17 +61,18 @@
     <section class="panel">
       <h2><span class="num">4</span>Put it on your site</h2>
       <p>The hunt every phone plays is the site's <code>hunt-settings.json</code>. Your changes are kept in this browser as you type.</p>
-      <p><b>If your server can save files</b> (in Spinneret: the site's page → Saved files → Allow saving), paste its key here once,
-         in each browser you set up from. From then on every change is saved on the server by itself, and it stays there when
-         new versions of the game arrive.</p>
-      <div class="row"><label for="serverKey">Server key</label>
-        <input id="serverKey" type="text" autocomplete="off" spellcheck="false" placeholder="paste the key">
-        <button id="saveNow" class="ghost" hidden>Save on the server now</button></div>
-      <p id="serverState"></p>
-      <p><b>Otherwise</b> press <b>Download settings file</b>, save it next to <code>index.html</code> in the folder you upload
-         the site from, named exactly <code>hunt-settings.json</code> (a second download may come out as
-         <code>hunt-settings (1).json</code>: rename it), and upload. Git ignores the file, so it stays in that folder and never
-         goes to GitHub. Either way, keep a downloaded copy as your backup.</p>
+      <div id="serverBox" hidden>
+        <p><b>This server can save files.</b> Paste its key here once, in each browser you set up from. From then on every
+           change is saved on the server by itself, and it stays there when new versions of the game arrive.</p>
+        <div class="row"><label for="serverKey">Server key</label>
+          <input id="serverKey" type="text" autocomplete="off" spellcheck="false" placeholder="paste the key">
+          <button id="saveNow" class="ghost" hidden>Save on the server now</button></div>
+        <p id="serverState"></p>
+      </div>
+      <p>To put it on the site, press <b>Download settings file</b>, save it next to <code>index.html</code> in the folder you
+         upload the site from, named exactly <code>hunt-settings.json</code> (a second download may come out as
+         <code>hunt-settings (1).json</code>: rename it), and upload that folder. Git ignores the file, so it stays in the folder
+         for every later upload and never goes to GitHub. Keep a downloaded copy as your backup.</p>
       <p id="siteState"></p>
       <p id="olderNote"></p>
       <div class="row"><button id="saveFile">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
@@ -99,7 +100,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
-const VERSION = '0.2.6';   // bump with every release (see README): the game compares it with the server's copy; the stylesheet's ?v= must match
+const VERSION = '0.2.7';   // bump with every release (see README): the game compares it with the server's copy; the stylesheet's ?v= must match
 // The hunt this site hosts, if any: hunt-settings.json next to this page, made with "Download settings file" on ?setup.
 // It is read first, then the game's scripts run in order. Anything that is not JSON counts as no file (a host may answer
 // a missing file with this page), and a slow answer is given up after 4 s so the game still starts.
