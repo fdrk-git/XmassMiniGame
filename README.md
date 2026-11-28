@@ -18,18 +18,18 @@ The game text is Hungarian or English, chosen on the setup page. Progress is kep
 
 ## Setting up your own hunt
 
-Everything is done on the `?setup` page: add `?setup` to the game's address. Nothing in the site's files needs editing, and nothing has to be deployed.
+Everything is made on the `?setup` page (add `?setup` to the game's address); the code itself never needs editing.
 
 1. **Pick the language and write the sentence.** The language is for the game's own text (start screen, messages); write the hints in the same language. In the sentence, spaces split words; every other character (letters, numbers, `!`) is one hidden card, up to 30. Long sentences wrap onto one line per word on the phone.
-2. **Write the hints.** One box per step: the first leads to card 1, the last to the gift. The boxes follow the sentence as you change it.
-3. **Record the directions (optional).** With the cards hidden, open the link from step 4 on the iPhone (it brings the hunt along), then open `?setup` there. At each spot hold the phone flat, point it at the next card and tap **Record**. Steps you skip show no arrow.
-4. **Send it to the player's phone.** Everything is saved in the browser you type it in, as you type, and the game in that browser plays it straight away. Saved hunts survive new versions of the site. Another phone only gets the hunt through the **game link**: open it there once and that phone keeps it. If you recorded directions on the iPhone, copy the link from the iPhone's setup page, since it is the one that has them. Opening a link that has no directions on a phone that already recorded them (for the same sentence) keeps the recorded ones, and the recorder picks up at the first step not yet recorded. Try the link the way you will really send it, and open it in Safari: a link cut short by a chat app opens the MERRY XMAS example instead, and a chat app's own browser keeps its own copy.
-5. **Keep a backup.** Keep the link, or **Download settings file** (`hunt-settings.json`), and **Load settings file** brings it back on any computer. A browser can clear what it saved, and Safari may do so after a few weeks without visiting the site.
+2. **Write the hints.** One box per step: the first leads to card 1, the last to the gift. The boxes follow the sentence as you change it. Everything you type is kept in that browser, also across reloads and new versions.
+3. **Record the directions (optional).** With the cards hidden, get the hunt onto the iPhone (open the site once the file is up, or send yourself the link from step 5), then open `?setup` there. At each spot hold the phone flat, point it at the next card and tap **Record**; after a reload it picks up at the first step not yet recorded. Steps you skip show no arrow. Then download the settings file on the iPhone, or copy its link and open it on the computer and download it there.
+4. **Put it on your site.** Press **Download settings file** and put `hunt-settings.json` next to `index.html` where you host the site; the name must be exact (a second download may arrive as `hunt-settings (1).json`). Every phone that opens the site then plays it, and new versions of the game don't touch it: when you upload a new version, upload the file along with it. To check it is up, open `<your address>/hunt-settings.json`: it must show the settings. The setup page says whether what you are editing matches the site's file, and **Go back to the site's version** throws away changes you don't want. **Load settings file** opens a settings file to edit; keep the file, it is also your backup.
+5. **Or send a link.** The link carries the whole hunt. The phone that opens it plays it on that visit, before anything is uploaded: the way to try changes, or to move them between the computer and the iPhone. On a site without `hunt-settings.json`, that phone also keeps the hunt. Send it the way you will really send it and open it in Safari: a link cut short by a chat app opens the example instead, and a chat app's own browser keeps its own copy.
 6. **Print the cards.** Print the setup page: one QR card per character, numbered in order, deep red on cream with a gold frame to match the statues. A black-and-white print should also scan (the reader only looks at brightness). To test without printing, **Full screen** under a card shows that one code large, ready to scan from the screen (tap to close), and **Download** saves it as `card-N.png`. The cards only carry their number (`mx1`, `mx2`, ...), so they work with any sentence of the same length, but do not mix cards from two hunts in one house.
 
-The hints travel inside the link, so anyone who has the link can read them. Send it only to the player.
+Which hunt the game plays, first match wins: a link (for that visit), the site's `hunt-settings.json`, the copy saved in that browser, then the example in `js/config.js` (MERRY XMAS).
 
-`js/config.js` holds the example hunt (MERRY XMAS) the site plays until a hunt is set up or opened from a link. Editing it changes only that example.
+Anyone who can open the site can also open `hunt-settings.json`, and anyone with a link can read it, so the hints are only as secret as the address. `hunt-settings.json` is ignored by git, so it never ends up on GitHub and is not in the `backups/` zips; keep your own copy.
 
 ## Requirements
 
@@ -44,7 +44,8 @@ The hints travel inside the link, so anyone who has the link can read them. Send
 index.html       page markup and the version number
 css/style.css    all styling, including the setup page and print layout
 js/config.js     the example hunt the site plays until one is set up
-js/hunt.js       where the hunt comes from (game link, this browser, config.js), its checks and the link format
+js/hunt.js       where the hunt comes from (link, hunt-settings.json, this browser, config.js), its checks and the link format
+hunt-settings.json  your hunt, made on ?setup (not in git; you put it on your site)
 js/game.js       camera, QR reading, motion tracking, the statue, effects, game flow
 js/setup.js      the ?setup page: language, sentence, hints, compass recorder, link and settings file, printable cards
 js/selfcheck.js  the ?test self-check
@@ -61,7 +62,7 @@ Then open `http://localhost:8123`. Adding `?debug` to the game's address shows l
 
 ## Versions
 
-The page checks the server for a newer version each time it opens and reloads itself if it finds one, so a new deploy shows up without clearing site data. `const VERSION` in `index.html` must be bumped with every release for this to work, and so must the `?v=` on its `css/` and `js/` links (`sed -i '' 's/?v=OLD/?v=NEW/g' index.html`), which keeps phones from reusing old copies of those files (`?test` checks they match); the setup page shows the loaded version.
+The page checks the server for a newer version each time it opens and reloads itself if it finds one, so a new deploy shows up without clearing site data. `const VERSION` in `index.html` must be bumped with every release for this to work, and so must the `?v=` on its stylesheet link (`sed -i '' 's/?v=OLD/?v=NEW/g' index.html`); the scripts get theirs from `VERSION`. This keeps phones from reusing old copies of those files (`?test` checks they match); the setup page shows the loaded version.
 
 Versions are `vX.Y.Z`, where each part runs 0–9 and carries into the next at 10 (v0.0.9 is followed by v0.1.0). Every version is published as a pre-release until the game is finished.
 

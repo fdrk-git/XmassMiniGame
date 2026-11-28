@@ -7,11 +7,18 @@ if (setup) {
   $('setup').hidden = false;
   $('ver').textContent = 'Version ' + VERSION;
 
-  // The hunt being edited starts as the one this browser plays (js/hunt.js) and is saved back on every change,
-  // so the game on this device uses it straight away and new versions of the site leave it alone.
-  let { language, sentence } = HUNT, texts = [...HUNT.hints], bearings = [...HUNT.bearings];
+  // Where editing starts (js/hunt.js has the sources). This browser's copy, if it was edited from what the site has now
+  // (or the site has no hunt-settings.json); otherwise the site's file, and an older copy here is only offered, never
+  // used silently, so stale hints can't be uploaded over newer ones. Saved back to this browser on every change.
+  const stored = storedHunt();
+  const current = stored && (!SITE || stored.base === JSON.stringify(SITE));
+  let older = stored && !current && !sameHunt(stored.hunt, SITE) ? stored.hunt : null;
+  let language, sentence, texts, bearings, step;
   const firstEmpty = () => { const i = bearings.indexOf(null); return i < 0 ? bearings.length : i; };
-  let step = firstEmpty();   // next direction to record: picks up where a walk round the house stopped
+  const use = h => {   // step: next direction to record, picks up where a walk round the house stopped
+    ({ language, sentence } = h); texts = [...h.hints]; bearings = [...h.bearings]; step = firstEmpty();
+  };
+  use(current ? stored.hunt : SITE || HUNT);
   const letters = () => wordsOf(sentence).flat();
   const hunt = () => cleanHunt({ language, sentence, hints: texts, bearings });
 
@@ -21,9 +28,16 @@ if (setup) {
     $('count').textContent = n + (n === 1 ? ' card' : ' cards');
     $('order').textContent = `Print this page (the instructions above are left out). The small number is the order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
     $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\n` + (step <= n ? `Next to record: step ${step + 1} of ${n + 1}` : 'All recorded (Undo steps back)');
-    $('linkOut').textContent = huntLink(hunt());
-    $('saved').textContent = saveHunt(hunt()) ? 'Saved in this browser.' : 'This browser cannot save (private window?): keep the link or a settings file.';
+    $('linkOut').textContent = $('tryLink').href = huntLink(hunt());
+    const onSite = SITE && sameHunt(hunt(), SITE);
+    $('siteState').textContent = !SITE ? 'This site has no hunt-settings.json yet.'
+      : onSite ? 'This is the hunt in the site\'s hunt-settings.json.'
+      : 'Changed since the site\'s hunt-settings.json: download the settings file and upload it to make these changes the hunt.';
+    $('useSite').hidden = !SITE || onSite;
+    $('useOlder').hidden = !older;
   };
+  // every edit: kept in this browser (also when the site is updated), then shown
+  const changed = () => { if (!saveHunt(hunt()) && !testing) note('This browser cannot save (private window?): download the settings file.'); show(); };
   const label = i => { const l = letters(), ch = k => esc(l[k - 1]);
     return i === 0 ? `Start, leads to card 1 (${ch(1)})` : i < l.length
       ? `After card ${i} (${ch(i)}), leads to card ${i + 1}` : `After card ${i} (${ch(i)}), leads to the gift`; };
@@ -33,18 +47,20 @@ if (setup) {
   };
   const fill = () => { $('language').value = language; $('sentence').value = sentence; drawHints(); drawCards(); show(); };
 
-  $('language').onchange = e => { language = e.target.value; show(); };
+  $('language').onchange = e => { language = e.target.value; changed(); };
   $('sentence').oninput = e => {
     const n = wordsOf(e.target.value).flat().length;
     if (!n || n > MAX_CARDS) { $('count').textContent = n ? `${n} cards is too many: the most is ${MAX_CARDS}.` : 'Type at least one character.'; return; }
     sentence = e.target.value;
     texts = fitList(texts, n, ''); bearings = fitList(bearings, n, null); step = Math.min(step, n + 1);
-    drawHints(); drawCards(); show();
+    drawHints(); drawCards(); changed();
   };
-  $('hints').oninput = e => { texts[+e.target.id.slice(1)] = e.target.value; show(); };
+  $('hints').oninput = e => { texts[+e.target.id.slice(1)] = e.target.value; changed(); };
 
-  // carrying the hunt elsewhere: the link (another phone) and a settings file (a backup that no browser can clear)
+  // carrying the hunt elsewhere: the settings file (the site's hunt, and a backup no browser can clear) and the link
   const note = msg => $('copied').textContent = msg;
+  $('useSite').onclick = () => { use(SITE); fill(); changed(); note('Back to the site\'s version'); };
+  $('useOlder').onclick = () => { use(older); older = null; fill(); changed(); note('Using the older changes from this browser'); };
   $('copyLink').onclick = () => navigator.clipboard.writeText(huntLink(hunt())).then(
     () => note('Link copied'), () => note('Could not copy: select the link and copy it yourself'));
   $('saveFile').onclick = () => {
@@ -59,13 +75,12 @@ if (setup) {
     let h = null;
     try { h = f && cleanHunt(JSON.parse(await f.text())); } catch (err) { /* not JSON */ }
     if (!h) return note('That file is not a hunt settings file.');
-    ({ language, sentence } = h); texts = h.hints; bearings = h.bearings; step = firstEmpty();
-    fill(); note('Settings loaded from ' + f.name);
+    use(h); fill(); changed(); note('Settings loaded from ' + f.name);
   };
 
   $('compassOn').onclick = askCompass;
-  $('rec').onclick = () => { if (heading != null && step < bearings.length) bearings[step++] = Math.round(heading); show(); };
-  $('undo').onclick = () => { if (step) bearings[--step] = null; show(); };
+  $('rec').onclick = () => { if (heading != null && step < bearings.length) { bearings[step++] = Math.round(heading); changed(); } };
+  $('undo').onclick = () => { if (step) { bearings[--step] = null; changed(); } };
 
   // One card per character. Each PNG is made once (at least 1024 px) and serves the printed card, the download and full screen.
   const cardHtml = [];

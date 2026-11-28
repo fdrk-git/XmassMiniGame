@@ -1,9 +1,10 @@
 // ---- the hunt: game language, sentence, one hint and one compass direction per step ----
-// Where it comes from, first match wins:
-//   1. a game link (…#hunt=…), made on the ?setup page: carries a hunt to another phone; that phone then keeps it
-//   2. this browser's saved copy, written by the ?setup page as you type
-//   3. js/config.js, the example hunt the site ships with
-// 1 and 2 live in the browser, not in the site's files, so deploying a new version never replaces them.
+// Where the game gets it, first match wins:
+//   1. a game link (…#hunt=…), made on the ?setup page: plays on the phone that opens it, for that visit
+//   2. hunt-settings.json on the site (read by index.html before the scripts run): the hunt for everyone who opens the site
+//   3. this browser's copy, written by the ?setup page and by links: for sites without hunt-settings.json
+//   4. js/config.js, the example hunt the site ships with
+// None of 1 to 3 is part of the site's code, so a new version of the code never replaces them.
 
 const MAX_CARDS = 30, HUNT_KEY = 'hunt.settings', OLD_DRAFT_KEY = 'hunt.hints';
 const testing = location.search.includes('test');   // the self-check must never overwrite a real saved hunt
@@ -50,24 +51,37 @@ const huntLink = hunt => `${location.origin}${location.pathname}?v=${VERSION}#hu
 const keepDirections = (linked, saved) => saved && saved.sentence === linked.sentence && linked.bearings.every(b => b == null)
   ? { ...linked, bearings: saved.bearings } : linked;
 
+// The site's hunt-settings.json, checked like anything else from outside; set by loadHunt(), which game.js calls once the
+// language list (TEXTS) exists. An old cached page has no SITE_HUNT at all.
+let SITE = null;
+const sameHunt = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// This browser's copy, with `base`: the site's file it was edited from, so the ?setup page can tell edits made on top of
+// what the site has now from a copy that the site's file has since moved past.
+const readStored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+function storedHunt() {
+  const raw = readStored(HUNT_KEY), hunt = cleanHunt(raw);
+  return hunt && { hunt, base: typeof raw.base === 'string' ? raw.base : null };
+}
 function saveHunt(hunt) {
   if (testing) return false;
-  try { localStorage.setItem(HUNT_KEY, JSON.stringify(hunt)); return true; } catch (e) { return false; }   // private window
+  try { localStorage.setItem(HUNT_KEY, JSON.stringify({ ...hunt, base: SITE && JSON.stringify(SITE) })); return true; }
+  catch (e) { return false; }   // private window
 }
 
 function loadHunt() {
-  const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], fromLink = code && decodeHunt(code);
+  SITE = cleanHunt(typeof SITE_HUNT === 'object' ? SITE_HUNT : null);
+  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], fromLink = code && decodeHunt(code), stored = storedHunt();
   if (fromLink) {
-    const linked = keepDirections(fromLink, cleanHunt(read(HUNT_KEY)));
+    const linked = keepDirections(fromLink, stored?.hunt || SITE);
     // kept, so the address no longer has to carry it; when it can't be kept, the link stays and a reload still has it
     if (saveHunt(linked)) history.replaceState(null, '', location.pathname + location.search);
     return linked;
   }
-  const saved = cleanHunt(read(HUNT_KEY));
-  if (saved) return saved;
+  if (SITE) return SITE;
+  if (stored) return stored.hunt;
   // v0.1.5 to v0.2.1 kept only the setup page's draft (hints, later sentence and language): take it over once
-  const draft = read(OLD_DRAFT_KEY), example = { language: typeof LANGUAGE === 'string' ? LANGUAGE : 'hu', sentence: SENTENCE, hints: HINTS, bearings: BEARINGS };
+  const draft = readStored(OLD_DRAFT_KEY), example = { language: typeof LANGUAGE === 'string' ? LANGUAGE : 'hu', sentence: SENTENCE, hints: HINTS, bearings: BEARINGS };
   const old = draft && Array.isArray(draft.texts) && cleanHunt({ ...example, ...draft, hints: draft.texts });
   if (old && saveHunt(old)) { try { localStorage.removeItem(OLD_DRAFT_KEY); } catch (e) { /* stays; harmless */ } }
   return old || cleanHunt(example);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karácsonyi kincskeresés ✨</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=0.2.3">
+<link rel="stylesheet" href="css/style.css?v=0.2.4">
 </head>
 <body>
 
@@ -59,19 +59,28 @@
       <div id="out"></div>
     </section>
     <section class="panel">
-      <h2><span class="num">4</span>Send it to the player's phone</h2>
-      <p>Everything above is saved in this browser as you type, and the game on this device plays it straight away.
-         Another phone only gets it through this link: open it there once and that phone keeps the hunt, also when the site is updated.</p>
-      <p id="saved"></p>
-      <pre id="linkOut"></pre>
-      <div class="row"><button id="copyLink">Copy link</button><span id="copied"></span></div>
-      <p>Keep the link or a settings file as a backup. A browser can clear what it saved, and Safari may do so after
-         a few weeks without visiting the site. Opening the link, or loading the file here, brings everything back.</p>
-      <div class="row"><button id="saveFile" class="ghost">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
+      <h2><span class="num">4</span>Put it on your site</h2>
+      <p>Your changes are kept in this browser as you type. To make them the hunt, press <b>Download settings file</b> and put
+         the file next to <code>index.html</code> where you host the site, named exactly <code>hunt-settings.json</code>
+         (a second download may come out as <code>hunt-settings (1).json</code>: rename it). Every phone that opens the site then
+         plays it, and new versions of the game leave it alone. Keep the file: it is also your backup.</p>
+      <p id="siteState"></p>
+      <div class="row"><button id="saveFile">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
+        <button id="useSite" class="ghost" hidden>Go back to the site's version</button>
+        <button id="useOlder" class="ghost" hidden>Use older changes kept in this browser</button>
         <input id="file" type="file" accept=".json,application/json" hidden></div>
+      <p><span id="copied"></span></p>
     </section>
     <section class="panel">
-      <h2><span class="num">5</span>Print the cards</h2>
+      <h2><span class="num">5</span>Or send a link</h2>
+      <p>The link carries this whole hunt. The phone that opens it plays it on that visit, before anything is uploaded, so it
+         is the way to try your changes, or to move them to the iPhone for recording directions. On a site without
+         <code>hunt-settings.json</code> the phone also keeps it. Anyone with the link can read the hints.</p>
+      <pre id="linkOut"></pre>
+      <div class="row"><button id="copyLink" class="ghost">Copy link</button><a id="tryLink" class="ghost btnlink" target="_blank" rel="noopener">Try it here</a></div>
+    </section>
+    <section class="panel">
+      <h2><span class="num">6</span>Print the cards</h2>
       <p id="order">Print this page (the instructions above are left out). The small number is the order.</p>
     </section>
   </div>
@@ -80,11 +89,19 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script>const VERSION = '0.2.3';   // bump with every release (see README): the game compares it with the server's copy, and the ?v= on the files below must match</script>
-<script src="js/config.js?v=0.2.3"></script>
-<script src="js/hunt.js?v=0.2.3"></script>
-<script src="js/game.js?v=0.2.3"></script>
-<script src="js/setup.js?v=0.2.3"></script>
-<script src="js/selfcheck.js?v=0.2.3"></script>
+<script>
+const VERSION = '0.2.4';   // bump with every release (see README): the game compares it with the server's copy; the stylesheet's ?v= must match
+// The hunt this site hosts, if any: hunt-settings.json next to this page, made with "Download settings file" on ?setup.
+// It is read first, then the game's scripts run in order. Anything that is not JSON counts as no file (a host may answer
+// a missing file with this page), and a slow answer is given up after 4 s so the game still starts.
+let SITE_HUNT = null;
+fetch('hunt-settings.json', { cache: 'no-store', signal: AbortSignal.timeout?.(4000) })
+  .then(r => r.ok ? r.json() : null).catch(() => null)
+  .then(h => {
+    SITE_HUNT = h;
+    for (const name of ['config', 'hunt', 'game', 'setup', 'selfcheck'])   // ?v= keeps phones from reusing old copies
+      document.body.append(Object.assign(document.createElement('script'), { src: `js/${name}.js?v=${VERSION}`, async: false }));
+  });
+</script>
 </body>
 </html>
