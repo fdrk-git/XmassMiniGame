@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karácsonyi kincskeresés ✨</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=0.2.1">
+<link rel="stylesheet" href="css/style.css?v=0.2.2">
 </head>
 <body>
 
@@ -45,8 +45,7 @@
     </section>
     <section class="panel">
       <h2><span class="num">2</span>Edit the hints</h2>
-      <p>One hint for every step; the game shows it on a gift tag. What you type here is remembered on this computer only.
-         The game reads hints as HTML, so a stray &lt; or &amp; would be misread.</p>
+      <p>One hint for every step; the game shows it on a gift tag. Line breaks are kept.</p>
       <div id="hints"></div>
     </section>
     <section class="panel">
@@ -60,10 +59,16 @@
       <div id="out"></div>
     </section>
     <section class="panel">
-      <h2><span class="num">4</span>Save the hunt</h2>
-      <p>Copy this and paste it over the whole of <code>js/config.js</code>, then deploy. The game does not change until you do.</p>
-      <pre id="configOut"></pre>
-      <div class="row"><button id="copyConfig">Copy</button><span id="copied"></span></div>
+      <h2><span class="num">4</span>Send it to the player's phone</h2>
+      <p>Everything above is saved in this browser as you type, and the game on this device plays it straight away.
+         Another phone only gets it through this link: open it there once and that phone keeps the hunt, also when the site is updated.</p>
+      <p id="saved"></p>
+      <pre id="linkOut"></pre>
+      <div class="row"><button id="copyLink">Copy link</button><span id="copied"></span></div>
+      <p>Keep the link or a settings file as a backup. A browser can clear what it saved, and Safari may do so after
+         a few weeks without visiting the site. Opening the link, or loading the file here, brings everything back.</p>
+      <div class="row"><button id="saveFile" class="ghost">Download settings file</button><button id="openFile" class="ghost">Load settings file</button>
+        <input id="file" type="file" accept=".json,application/json" hidden></div>
     </section>
     <section class="panel">
       <h2><span class="num">5</span>Print the cards</h2>
@@ -75,10 +80,11 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script>const VERSION = '0.2.1';   // bump with every release (see README): the game compares it with the server's copy, and the ?v= on the files below must match</script>
-<script src="js/config.js?v=0.2.1"></script>
-<script src="js/game.js?v=0.2.1"></script>
-<script src="js/setup.js?v=0.2.1"></script>
-<script src="js/selfcheck.js?v=0.2.1"></script>
+<script>const VERSION = '0.2.2';   // bump with every release (see README): the game compares it with the server's copy, and the ?v= on the files below must match</script>
+<script src="js/config.js?v=0.2.2"></script>
+<script src="js/hunt.js?v=0.2.2"></script>
+<script src="js/game.js?v=0.2.2"></script>
+<script src="js/setup.js?v=0.2.2"></script>
+<script src="js/selfcheck.js?v=0.2.2"></script>
 </body>
 </html>

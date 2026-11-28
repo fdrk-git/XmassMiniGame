@@ -1,27 +1,5 @@
-// All of js/config.js as text, ready to paste over the file. JSON.stringify escapes quotes, backslashes, line breaks and emoji
-// safely, and keeps accents as they are.
-const configText = (language, sentence, hints, bearings) => `// ====================== CONFIG — made by the ?setup page, or edit by hand ======================
-const LANGUAGE = ${JSON.stringify(language)};           // game text: 'hu' (Magyar) or 'en' (English)
-const SENTENCE = ${JSON.stringify(sentence)};   // spaces split words; every other character is one hidden card (QR texts mx1, mx2, ...)
-// HINTS[0] is shown at the start (leads to card 1), HINTS[n] after card n is found, the last one leads to the gift.
-const HINTS = [
-${hints.map(t => '  ' + JSON.stringify(t) + ',').join('\n')}
-];
-// Compass direction (degrees) for each hint, recorded with ?setup. null = no arrow for that step.
-const BEARINGS = ${JSON.stringify(bearings)};
-// =================================================================
-`;
-
-// A list with one entry per step (cards + 1): cut or padded with `fill` after the cards, the last entry (the gift step) kept last.
-const fitList = (list, cards, fill) => {
-  const body = list.slice(0, -1).slice(0, cards);
-  while (body.length < cards) body.push(fill);
-  return [...body, list.length ? list[list.length - 1] : fill];
-};
-
 // ---------------- setup / print mode: open index.html?setup ----------------
 const setup = location.search.includes('setup');
-const MAX_CARDS = 30;
 if (setup) {
   document.body.className = 'setup';
   document.documentElement.classList.add('setup');   // the html element is what blocks scrolling on the game page
@@ -29,21 +7,11 @@ if (setup) {
   $('setup').hidden = false;
   $('ver').textContent = 'Version ' + VERSION;
 
-  // The hunt being edited. Typed text is remembered on this computer, but only while the game's own config is unchanged:
-  // after a new config.js is pasted in and deployed, the page starts from that.
-  const base = JSON.stringify([LANG, SENTENCE, HINTS]), KEY = 'hunt.hints';
-  let language = LANG, sentence = SENTENCE, texts = [...HINTS], step = 0;   // step: the next compass direction to record
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY)), n = saved && typeof saved.sentence === 'string' ? wordsOf(saved.sentence).flat().length : 0;
-    if (saved && saved.base === base && Array.isArray(saved.texts) && n > 0 && n <= MAX_CARDS) {
-      sentence = saved.sentence; texts = saved.texts.map(String);
-      if (TEXTS[saved.language]) language = saved.language;
-    }
-  } catch (e) { /* no storage: start from the game's config */ }
+  // The hunt being edited starts as the one this browser plays (js/hunt.js) and is saved back on every change,
+  // so the game on this device uses it straight away and new versions of the site leave it alone.
+  let { language, sentence } = HUNT, texts = [...HUNT.hints], bearings = [...HUNT.bearings], step = 0;   // step: next direction to record
   const letters = () => wordsOf(sentence).flat();
-  texts = fitList(texts, letters().length, '');
-  let bearings = fitList([...BEARINGS], letters().length, null);
-  const config = () => configText(language, sentence.trim().replace(/\s+/g, ' '), texts, bearings);
+  const hunt = () => cleanHunt({ language, sentence, hints: texts, bearings });
 
   // everything that follows from the settings
   const show = () => {
@@ -51,8 +19,8 @@ if (setup) {
     $('count').textContent = n + (n === 1 ? ' card' : ' cards');
     $('order').textContent = `Print this page (the instructions above are left out). The small number is the order: 1 = ${l[0]}` + (n > 1 ? ` … ${n} = ${l[n - 1]}.` : '.');
     $('out').textContent = `Directions: ${bearings.map(b => b ?? '–').join(' ')}\nNext to record: step ${Math.min(step + 1, n + 1)} of ${n + 1}`;
-    $('configOut').textContent = config();
-    try { localStorage.setItem(KEY, JSON.stringify({ base, language, sentence, texts })); } catch (e) { /* private window: nothing remembered */ }
+    $('linkOut').textContent = huntLink(hunt());
+    $('saved').textContent = saveHunt(hunt()) ? 'Saved in this browser.' : 'This browser cannot save (private window?): keep the link or a settings file.';
   };
   const label = i => { const l = letters(), ch = k => esc(l[k - 1]);
     return i === 0 ? `Start, leads to card 1 (${ch(1)})` : i < l.length
@@ -61,10 +29,9 @@ if (setup) {
     $('hints').innerHTML = texts.map((_, i) => `<div class="hint"><label for="h${i}">${label(i)}</label><textarea id="h${i}" rows="2"></textarea></div>`).join('');
     texts.forEach((t, i) => $('h' + i).value = t);   // set as a value, not as markup, so any text is safe
   };
+  const fill = () => { $('language').value = language; $('sentence').value = sentence; drawHints(); drawCards(); show(); };
 
-  $('language').value = language;
   $('language').onchange = e => { language = e.target.value; show(); };
-  $('sentence').value = sentence;
   $('sentence').oninput = e => {
     const n = wordsOf(e.target.value).flat().length;
     if (!n || n > MAX_CARDS) { $('count').textContent = n ? `${n} cards is too many: the most is ${MAX_CARDS}.` : 'Type at least one character.'; return; }
@@ -73,8 +40,26 @@ if (setup) {
     drawHints(); drawCards(); show();
   };
   $('hints').oninput = e => { texts[+e.target.id.slice(1)] = e.target.value; show(); };
-  $('copyConfig').onclick = () => navigator.clipboard.writeText(config()).then(
-    () => $('copied').textContent = 'Copied', () => $('copied').textContent = 'Could not copy: select the text and copy it yourself');
+
+  // carrying the hunt elsewhere: the link (another phone) and a settings file (a backup that no browser can clear)
+  const note = msg => $('copied').textContent = msg;
+  $('copyLink').onclick = () => navigator.clipboard.writeText(huntLink(hunt())).then(
+    () => note('Link copied'), () => note('Could not copy: select the link and copy it yourself'));
+  $('saveFile').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(hunt(), null, 2)], { type: 'application/json' }));
+    a.download = 'hunt-settings.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('openFile').onclick = () => $('file').click();
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';   // the same file can be picked again
+    let h = null;
+    try { h = f && cleanHunt(JSON.parse(await f.text())); } catch (err) { /* not JSON */ }
+    if (!h) return note('That file is not a hunt settings file.');
+    ({ language, sentence } = h); texts = h.hints; bearings = h.bearings; step = 0;
+    fill(); note('Settings loaded from ' + f.name);
+  };
 
   $('compassOn').onclick = askCompass;
   $('rec').onclick = () => { if (heading != null && step < bearings.length) bearings[step++] = Math.round(heading); show(); };
@@ -108,7 +93,7 @@ if (setup) {
   lib.onload = drawCards;
   document.body.append(lib);
 
-  drawHints(); show();
+  fill();
   $('cards').onclick = e => {
     if (!e.target.classList.contains('full')) return;
     $('full').firstElementChild.src = e.target.closest('div').querySelector('img').src;

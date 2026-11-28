@@ -5,7 +5,7 @@ function selfUpdate() {
     const v = (/const VERSION = '([\d.]+)'/.exec(t) || [])[1], q = new URLSearchParams(location.search);
     if (v && v !== VERSION && q.get('v') !== v) {   // the q.get check stops a reload loop
       q.set('v', v);
-      location.replace(location.pathname + '?' + q);
+      location.replace(location.pathname + '?' + q + location.hash);   // keeps a game link's hunt
     }
   }).catch(() => {});   // offline or blocked: keep the copy we have
 }
@@ -14,9 +14,25 @@ selfUpdate();
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-// The sentence as words (a word is a list of characters, one hidden card each) and all its cards in order.
-const wordsOf = sentence => sentence.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w]);
-const WORDS = wordsOf(SENTENCE), LETTERS = WORDS.flat();
+// ---- the game's own text in both languages; the hunt picks one ----
+const TEXTS = {
+  hu: {
+    title: 'Karácsonyi kincskeresés', heading: 'Karácsonyi<br>kincskeresés',
+    lead: n => `${n} betű rejtőzik a lakásban.<br>Keresd meg őket a kamerával – sorban!`,
+    go: 'Kezdjük!', allow: 'Engedélyezd a kamerát és a mozgásérzékelőt.',
+    noCamera: 'Nem sikerült elindítani a kamerát. Engedélyezd, majd töltsd újra az oldalt.',
+    notYet: 'Még nem! Ez egy későbbi betű 😉', allFound: 'Megvan mind!', holdFlat: 'Az iránytűhöz tartsd vízszintesen a telefont',
+  },
+  en: {
+    title: 'Christmas treasure hunt', heading: 'Christmas<br>treasure hunt',
+    lead: n => `${n === 1 ? 'One letter is' : n + ' letters are'} hidden around the house.<br>Find them with the camera – in order!`,
+    go: "Let's go!", allow: 'Allow the camera and motion sensors.',
+    noCamera: 'The camera could not start. Allow it, then reload the page.',
+    notYet: 'Not yet! That is a later letter 😉', allFound: 'All found!', holdFlat: 'Hold the phone flat for the compass',
+  },
+};
+const HUNT = loadHunt();   // js/hunt.js: from a game link, this browser, or js/config.js
+const WORDS = wordsOf(HUNT.sentence), LETTERS = WORDS.flat();   // the sentence's words, and all its cards in order
 
 // The row of slots (top of the game, and the preview on the start screen): `chip(i)` makes the markup of card i's slot.
 // Each word stays whole, a space lets the row wrap.
@@ -38,25 +54,8 @@ function fitSlots() {   // each row by the room its parent gives it: the start s
 fitSlots();
 addEventListener('resize', fitSlots);
 
-// ---- the game's own text, in the hunt's language (LANGUAGE in config.js; a config without it is Hungarian) ----
-const TEXTS = {
-  hu: {
-    title: 'Karácsonyi kincskeresés', heading: 'Karácsonyi<br>kincskeresés',
-    lead: n => `${n} betű rejtőzik a lakásban.<br>Keresd meg őket a kamerával – sorban!`,
-    go: 'Kezdjük!', allow: 'Engedélyezd a kamerát és a mozgásérzékelőt.',
-    noCamera: 'Nem sikerült elindítani a kamerát. Engedélyezd, majd töltsd újra az oldalt.',
-    notYet: 'Még nem! Ez egy későbbi betű 😉', allFound: 'Megvan mind!', holdFlat: 'Az iránytűhöz tartsd vízszintesen a telefont',
-  },
-  en: {
-    title: 'Christmas treasure hunt', heading: 'Christmas<br>treasure hunt',
-    lead: n => `${n === 1 ? 'One letter is' : n + ' letters are'} hidden around the house.<br>Find them with the camera – in order!`,
-    go: "Let's go!", allow: 'Allow the camera and motion sensors.',
-    noCamera: 'The camera could not start. Allow it, then reload the page.',
-    notYet: 'Not yet! That is a later letter 😉', allFound: 'All found!', holdFlat: 'Hold the phone flat for the compass',
-  },
-};
-const LANG = typeof LANGUAGE === 'string' && TEXTS[LANGUAGE] ? LANGUAGE : 'hu', T = TEXTS[LANG];
-document.documentElement.lang = LANG;
+const T = TEXTS[HUNT.language];
+document.documentElement.lang = HUNT.language;
 document.title = T.title + ' ✨';
 $('title').innerHTML = T.heading;
 $('lead').innerHTML = T.lead(LETTERS.length);
@@ -67,14 +66,15 @@ let found = 0, heading = null, lastSeen = null, toastTimer;
 
 function render() {
   $('slots').innerHTML = slotRow(i => i < found ? `<b${i === landing ? ' style="color:transparent;text-shadow:none"' : ''}>${esc(LETTERS[i])}</b>` : '<i>•</i>');
-  $('hint').innerHTML = (found === LETTERS.length ? T.allFound + ' ' : '') + (HINTS[found] || '') +
-    (BEARINGS[found] != null ? `<small id="tip">${T.holdFlat}</small>` : '');
+  // hints can arrive in a link, so they are always text, never markup
+  $('hint').innerHTML = (found === LETTERS.length ? T.allFound + ' ' : '') + esc(HUNT.hints[found]) +
+    (HUNT.bearings[found] != null ? `<small id="tip">${T.holdFlat}</small>` : '');
   document.body.classList.toggle('done', found === LETTERS.length && landing < 0);   // the finale waits for the last letter to land
   turnArrow();
 }
 
 function turnArrow() {
-  const b = BEARINGS[found];
+  const b = HUNT.bearings[found];
   const show = b != null && heading != null;
   $('arrow').style.display = show ? '' : 'none';   // an <svg> has no .hidden property
   if (show) $('arrow').style.transform = `rotate(${b - heading}deg)`;
@@ -204,8 +204,12 @@ function chime(freqs, gap = .12) {
 }
 
 // ---- progress survives a reload (a refresh or a phone that dropped the tab); open the game with ?reset to start over ----
-const KEEP = 'hunt.found', testing = location.search.includes('test');
-const savedCount = () => { try { return Math.min(LETTERS.length, +localStorage.getItem(KEEP) || 0); } catch (e) { return 0; } };
+// Progress belongs to one sentence: a different hunt starts from the first card.
+const KEEP = 'hunt.found';
+const savedCount = () => {
+  try { const p = JSON.parse(localStorage.getItem(KEEP)); return p && p.sentence === HUNT.sentence ? Math.max(0, Math.min(LETTERS.length, p.found | 0)) : 0; }
+  catch (e) { return 0; }
+};
 try { if (location.search.includes('reset')) localStorage.removeItem(KEEP); } catch (e) { /* nothing to reset */ }
 
 // Returns the card number for one of our QR texts, else 0. Advances the game when it is the next card.
@@ -214,7 +218,7 @@ function onCode(text) {
   if (n > LETTERS.length) n = 0;   // a card of some other hunt
   if (n === found + 1) {
     found++;
-    if (!testing) try { localStorage.setItem(KEEP, found); } catch (e) { /* private window: nothing remembered */ }
+    if (!testing) try { localStorage.setItem(KEEP, JSON.stringify({ sentence: HUNT.sentence, found })); } catch (e) { /* private window: nothing remembered */ }
     navigator.vibrate?.(200);
     landing = n - 1;
     render();

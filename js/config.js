@@ -1,4 +1,6 @@
-// ====================== CONFIG — made by the ?setup page, or edit by hand ======================
+// ====================== EXAMPLE HUNT ======================
+// What the site plays until a hunt is made on the ?setup page or opened from a game link (see js/hunt.js).
+// Editing it by hand changes the example only; a hunt saved in a browser or carried by a link always wins.
 const LANGUAGE = 'hu';           // game text: 'hu' (Magyar) or 'en' (English)
 const SENTENCE = 'MERRY XMAS';   // spaces split words; every other character is one hidden card (QR texts mx1, mx2, ...)
 // HINTS[0] is shown at the start (leads to card 1), HINTS[n] after card n is found, the last one leads to the gift.

@@ -1,0 +1,68 @@
+// ---- the hunt: game language, sentence, one hint and one compass direction per step ----
+// Where it comes from, first match wins:
+//   1. a game link (…#hunt=…), made on the ?setup page: carries a hunt to another phone; that phone then keeps it
+//   2. this browser's saved copy, written by the ?setup page as you type
+//   3. js/config.js, the example hunt the site ships with
+// 1 and 2 live in the browser, not in the site's files, so deploying a new version never replaces them.
+
+const MAX_CARDS = 30, HUNT_KEY = 'hunt.settings', OLD_DRAFT_KEY = 'hunt.hints';
+const testing = location.search.includes('test');   // the self-check must never overwrite a real saved hunt
+
+// The sentence as words (a word is a list of characters, one hidden card each).
+const wordsOf = sentence => sentence.toUpperCase().split(/\s+/).filter(Boolean).map(w => [...w]);
+
+// A list with one entry per step (cards + 1): cut or padded with `fill` after the cards, the last entry (the gift step) kept last.
+const fitList = (list, cards, fill) => {
+  const body = list.slice(0, -1).slice(0, cards);
+  while (body.length < cards) body.push(fill);
+  return [...body, list.length ? list[list.length - 1] : fill];
+};
+
+// A hunt from outside (a link, a file, storage) checked and made whole: a known language, 1 to MAX_CARDS cards, hints as plain
+// text and directions as numbers, one of each per step. null when there is no usable sentence.
+function cleanHunt(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.sentence !== 'string') return null;
+  const cards = wordsOf(raw.sentence).flat().length;
+  if (!cards || cards > MAX_CARDS) return null;
+  const list = v => Array.isArray(v) ? v : [];
+  return {
+    language: typeof raw.language === 'string' && Object.hasOwn(TEXTS, raw.language) ? raw.language : 'hu',
+    sentence: raw.sentence.trim().replace(/\s+/g, ' '),
+    hints: fitList(list(raw.hints).map(h => typeof h === 'string' ? h : ''), cards, ''),
+    bearings: fitList(list(raw.bearings).map(b => Number.isFinite(b) ? ((Math.round(b) % 360) + 360) % 360 : null), cards, null),
+  };
+}
+
+// A hunt as the text after #hunt= in a link: JSON, UTF-8, then base64 with URL-safe letters and no padding.
+const encodeHunt = hunt => btoa(Array.from(new TextEncoder().encode(JSON.stringify(hunt)), b => String.fromCharCode(b)).join(''))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function decodeHunt(code) {
+  try {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    return cleanHunt(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))));
+  } catch (e) { return null; }   // cut short when copied, or not ours
+}
+// ?v= makes a phone holding an older cached copy of the page load the current one.
+const huntLink = hunt => `${location.origin}${location.pathname}?v=${VERSION}#hunt=${encodeHunt(hunt)}`;
+
+function saveHunt(hunt) {
+  if (testing) return false;
+  try { localStorage.setItem(HUNT_KEY, JSON.stringify(hunt)); return true; } catch (e) { return false; }   // private window
+}
+
+function loadHunt() {
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+  const code = /^#hunt=(.+)$/.exec(location.hash)?.[1], linked = code && decodeHunt(code);
+  if (linked) {
+    // kept, so the address no longer has to carry it; when it can't be kept, the link stays and a reload still has it
+    if (saveHunt(linked)) history.replaceState(null, '', location.pathname + location.search);
+    return linked;
+  }
+  const saved = cleanHunt(read(HUNT_KEY));
+  if (saved) return saved;
+  // v0.1.5 to v0.2.1 kept only the setup page's draft (hints, later sentence and language): take it over once
+  const draft = read(OLD_DRAFT_KEY), example = { language: typeof LANGUAGE === 'string' ? LANGUAGE : 'hu', sentence: SENTENCE, hints: HINTS, bearings: BEARINGS };
+  const old = draft && Array.isArray(draft.texts) && cleanHunt({ ...example, ...draft, hints: draft.texts });
+  if (old && saveHunt(old)) { try { localStorage.removeItem(OLD_DRAFT_KEY); } catch (e) { /* stays; harmless */ } }
+  return old || cleanHunt(example);
+}

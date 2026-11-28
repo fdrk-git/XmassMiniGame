@@ -4,7 +4,9 @@ if (location.search.includes('test')) {
   console.assert = (ok, ...info) => { if (!ok) failed++; assertNow(ok, ...info); };   // counted, so the last line can say how many failed
   for (const el of document.querySelectorAll('script[src*="?v="], link[href*="?v="]'))   // the release step must bump these with VERSION
     console.assert((el.src || el.href).endsWith('?v=' + VERSION), 'asset version matches VERSION', el.src || el.href);
-  console.assert(HINTS.length === LETTERS.length + 1 && BEARINGS.length === HINTS.length, 'config lengths');
+  const example = cleanHunt({ language: LANGUAGE, sentence: SENTENCE, hints: HINTS, bearings: BEARINGS });
+  console.assert(example && example.hints.length === HINTS.length && BEARINGS.length === HINTS.length, 'example hunt in config.js is complete');
+  console.assert(HUNT.hints.length === LETTERS.length + 1 && HUNT.bearings.length === LETTERS.length + 1, 'hunt has one hint and direction per step');
   // a card lying on the ground, seen at 60 degrees by a known camera: the matrix must put a point 200 px above
   // the card's centre where that camera would really see it
   const cf = 800, ccx = 400, ccy = 300, th = Math.PI / 3, see = (x, y, z) => {
@@ -31,15 +33,26 @@ if (location.search.includes('test')) {
     showTile(null);
     console.assert(sum / 149 < 1, 'statue top wobbles under 1 px per frame', sum / 149);
   }
-  // config file text: pasting it back must give exactly the typed sentence, hints and directions, whatever they contain
+  // a game link must carry the hunt exactly, whatever the hints contain
   {
     const typed = ['plain', 'quote " and \\ backslash', 'two\nlines', '🎁 emoji', 'Árvíztűrő tükörfúrógép', "it's", '<\/script>', '', '  spaces  ', '\u2028 line sep'];
-    const want = ['en', 'Árvíz "tűrő" \\ <b>!', typed, [null, 12, 359]];
-    const back = new Function(configText(...want) + '; return [LANGUAGE, SENTENCE, HINTS, BEARINGS]')();
-    console.assert(JSON.stringify(back) === JSON.stringify(want), 'config text round trip', back);
+    const want = { language: 'en', sentence: 'Árvíz "tűrő"!', hints: [...typed, 'a', 'b', 'gift'], bearings: [null, 12, 359, ...Array(10).fill(null)] };
+    console.assert(JSON.stringify(cleanHunt(want)) === JSON.stringify(want), 'a clean hunt passes unchanged');
+    const code = encodeHunt(want), link = huntLink(want);
+    console.assert(/^[A-Za-z0-9_-]+$/.test(code) && link.endsWith('?v=' + VERSION + '#hunt=' + code), 'link is URL-safe and names the version');
+    console.assert(JSON.stringify(decodeHunt(code)) === JSON.stringify(want), 'link round trip', decodeHunt(code));
+    console.assert(decodeHunt(code.slice(0, -9)) === null && decodeHunt('%%%') === null, 'a link cut short or garbled is refused');
   }
-  // both languages have every text, and the page uses the configured one
-  console.assert(Object.keys(TEXTS.hu).join() === Object.keys(TEXTS.en).join() && T === TEXTS[LANGUAGE], 'game text complete in both languages');
+  // anything from outside is checked: a sentence of 1 to 30 cards, a known language, text hints, numeric directions
+  {
+    const steps = (h, n) => h.hints.length === n + 1 && h.bearings.length === n + 1;
+    console.assert(cleanHunt(null) === null && cleanHunt({}) === null && cleanHunt({ sentence: '  ' }) === null && cleanHunt({ sentence: 'x'.repeat(31) }) === null, 'unusable hunts refused');
+    const odd = cleanHunt({ language: 'constructor', sentence: ' Hi  you ', hints: [{}, 5, 'ok'], bearings: ['9', 370.4, -10] });
+    console.assert(odd.language === 'hu' && odd.sentence === 'Hi you' && steps(odd, 5), 'odd hunt made whole', odd);
+    console.assert(odd.hints[0] === '' && odd.hints[5] === 'ok' && odd.bearings[0] === null && odd.bearings[5] === 350, 'odd values become safe ones', odd);
+  }
+  // both languages have every text, and the page uses the hunt's
+  console.assert(Object.keys(TEXTS.hu).join() === Object.keys(TEXTS.en).join() && T === TEXTS[HUNT.language], 'game text complete in both languages');
   console.assert(TEXTS.en.lead(1).startsWith('One letter is') && TEXTS.en.lead(9).startsWith('9 letters are'), 'English count reads right');
   // the sentence: words and cards, the lists that follow its length, and the slot size
   console.assert(JSON.stringify(wordsOf(' Merry  ő! ')) === '[["M","E","R","R","Y"],["Ő","!"]]', 'sentence split into words, upper case');
@@ -68,9 +81,14 @@ if (location.search.includes('test')) {
     clock += 300; step(noise(), 320, 320); console.assert(!lastSeen, 'lost tile let go after 250 ms');
     performance.now = real; lastSeen = keep;
   }
-  localStorage.setItem(KEEP, '4'); console.assert(savedCount() === 4, 'saved progress read back');
-  localStorage.setItem(KEEP, '99'); console.assert(savedCount() === LETTERS.length, 'saved progress capped');
-  localStorage.setItem(KEEP, 'x'); console.assert(savedCount() === 0, 'bad saved progress ignored'); localStorage.removeItem(KEEP);
+  {   // progress belongs to one hunt; whatever this browser had saved is put back afterwards
+    const real = localStorage.getItem(KEEP), keep = found => JSON.stringify({ sentence: HUNT.sentence, found });
+    localStorage.setItem(KEEP, keep(4)); console.assert(savedCount() === 4, 'saved progress read back');
+    localStorage.setItem(KEEP, keep(99)); console.assert(savedCount() === LETTERS.length, 'saved progress capped');
+    localStorage.setItem(KEEP, JSON.stringify({ sentence: HUNT.sentence + ' X', found: 4 })); console.assert(savedCount() === 0, 'progress of another hunt ignored');
+    localStorage.setItem(KEEP, '4'); console.assert(savedCount() === 0, 'progress from before v0.2.2 ignored');
+    real === null ? localStorage.removeItem(KEEP) : localStorage.setItem(KEEP, real);
+  }
   onCode('hello');  console.assert(found === 0, 'foreign QR ignored');
   onCode('mx3');    console.assert(found === 0, 'future card refused');
   onCode('mx' + (LETTERS.length + 1)); console.assert(found === 0, 'card beyond the last letter ignored');
